@@ -183,3 +183,100 @@ Authentication, authorization, sensitive-data handling,
 and additional security controls are still under development.
 
 Do not use real patient information with this development build.
+
+
+## Analyst authentication
+
+After installing the backend dependencies and applying
+the database migrations, create an analyst account:
+
+```bash
+cd backend
+source .venv/bin/activate
+python -m alembic upgrade head
+python -m app.cli.create_analyst
+```
+
+The CLI prompts for an email address, full name,
+password, and password confirmation.
+
+No default analyst credentials are included in the
+repository.
+
+Start the backend:
+
+```bash
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+In a separate terminal, start the frontend from the
+repository root:
+
+```bash
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+Open http://127.0.0.1:5173 and sign in using the
+analyst credentials created through the CLI.
+
+### Authentication endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | /api/auth/login | Establish an analyst session |
+| GET | /api/auth/me | Retrieve the authenticated analyst |
+| POST | /api/auth/logout | Revoke the current session |
+
+Login and logout require the configured trusted Origin.
+
+The default local frontend origin is
+http://127.0.0.1:5173.
+
+Authentication uses HttpOnly session cookies.
+Passwords and raw session tokens are not stored
+in the database or browser localStorage.
+
+See `.env.example` for authentication configuration.
+Environment overrides must be exported into the
+backend process environment.
+
+### Authentication milestone
+
+Implemented:
+
+- Analyst account provisioning
+- Argon2id password hashing
+- Server-side session authentication
+- Login, logout, and session restoration
+- Authentication auditing
+- Login rate limiting
+- Baseline API security headers
+- Responsive React login interface
+
+The authenticated workspace currently provides the
+application shell. Claims import, work queues,
+claim management, recovery analytics, and AI features
+are implemented in subsequent milestones.
+
+### Verification
+
+Run backend tests:
+
+```bash
+cd backend
+python -m pytest -q
+```
+
+Run frontend checks from the repository root:
+
+```bash
+cd frontend
+npm run build
+npm run lint
+```
+
+The authentication milestone establishes a baseline
+of 497 passing backend automated tests, a successful
+frontend production build, and a passing ESLint check.

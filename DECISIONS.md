@@ -371,3 +371,93 @@ The next development priorities are:
 - Production security, scalability, backup, and recovery requirements have not been validated.
 
 I intend to address these limitations according to the needs of the remaining application features rather than add infrastructure that is not required by the current challenge.
+
+
+## Authentication and authorization
+
+### Context
+
+ClaimFlow handles sensitive healthcare claims information.
+Analysts must authenticate before accessing protected
+business functionality.
+
+### Decisions
+
+- Use Argon2id for password hashing, with randomly
+  generated salts and configurable hashing parameters
+  maintained in the security module.
+- Require passwords between 15 and 128 characters
+  during analyst provisioning.
+- Provision analyst accounts through an interactive CLI
+  rather than public registration or default credentials.
+- Generate opaque session tokens using cryptographically
+  secure randomness with 256 bits of entropy.
+- Store only SHA-256 session token hashes in SQLite.
+- Use server-side sessions with a configurable fixed
+  lifetime, defaulting to eight hours.
+- Deliver session tokens through host-only HttpOnly
+  cookies with SameSite=Lax and a restricted API path.
+- Support Secure cookies for HTTPS deployments.
+- Revoke sessions on logout and make repeated logout
+  requests idempotent.
+- Require an exact trusted Origin for authentication
+  requests that change server state.
+- Centralize session authentication in a reusable
+  FastAPI dependency for future protected endpoints.
+- Return generic credential errors and sanitized
+  request validation errors.
+- Limit login attempts to ten requests per client IP
+  within a rolling sixty-second window.
+- Record analyst provisioning, successful login,
+  failed credential verification, and session
+  revocation through audit events.
+- Apply baseline security headers and disable caching
+  for API responses.
+- Use React hooks, native Fetch, TypeScript, and CSS
+  for frontend authentication without additional
+  state-management or HTTP client dependencies.
+- Restore authentication through GET /api/auth/me
+  instead of storing credentials or tokens in browser
+  localStorage or sessionStorage.
+
+### Tradeoffs and limitations
+
+- The rate limiter is process-local and resets when
+  the backend restarts. A distributed deployment
+  requires shared rate-limiting infrastructure.
+- SQLite is suitable for this local challenge but
+  production healthcare workloads require additional
+  infrastructure and security controls.
+- Local development uses HTTP; deployed environments
+  must use HTTPS and Secure cookies.
+- Session expiration is fixed rather than sliding.
+- Account reactivation may restore previously issued
+  unexpired sessions unless those sessions are revoked.
+- Password rehash detection exists, but automatic
+  rehashing during login is not yet integrated.
+- Session retention and expired-session cleanup remain
+  future improvements.
+- Frontend authentication has been manually verified
+  in the browser; automated frontend tests remain
+  future work.
+- Production request-size limits, distributed rate
+  limiting, trusted proxy configuration, and frontend
+  Content Security Policy require further hardening.
+- This implementation does not claim HIPAA compliance.
+
+### Verification
+
+Authentication is covered by password security tests,
+session token tests, analyst provisioning tests,
+database constraints, migration tests, authentication
+service tests, HTTP integration tests, and API security
+tests.
+
+The backend regression baseline at this milestone is
+497 passing automated tests.
+
+The frontend production build and ESLint checks pass.
+The browser verification checklist covers login,
+invalid credentials, session restoration, logout,
+password visibility, responsive layout, and backend
+connection recovery.

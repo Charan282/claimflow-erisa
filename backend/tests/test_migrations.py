@@ -392,3 +392,279 @@ def test_migrated_foreign_key_rejects_orphan_record(
             db.commit()
 
         db.rollback()
+
+
+# -------------------------------------------------
+# Authentication session migration verification
+# -------------------------------------------------
+
+
+INITIAL_REVISION = "99e8cd4b233d"
+AUTH_SESSION_REVISION = "d4d367235376"
+
+
+def test_incremental_upgrade_preserves_existing_data(
+    tmp_path,
+):
+    database_path = tmp_path / "incremental_upgrade.db"
+
+    database_url = (
+        f"sqlite:///{database_path.as_posix()}"
+    )
+
+    run_alembic(
+        database_url,
+        "upgrade",
+        INITIAL_REVISION,
+    )
+
+    engine = create_database_engine(database_url)
+
+    try:
+        assert "auth_sessions" not in (
+            inspect(engine).get_table_names()
+        )
+
+        with Session(engine) as db:
+            account = Account(
+                account_id="PRESERVE-H001",
+                hospital_name="Preserved Hospital",
+                city="Plano",
+                state="TX",
+            )
+
+            user = User(
+                email="preserve@example.test",
+                full_name="Preserved Analyst",
+                password_hash="test-only-placeholder",
+            )
+
+            db.add_all([account, user])
+            db.commit()
+
+            user_id = user.id
+            original_created_at = user.created_at
+
+        engine.dispose()
+
+        run_alembic(
+            database_url,
+            "upgrade",
+            AUTH_SESSION_REVISION,
+        )
+
+        assert "auth_sessions" in (
+            inspect(engine).get_table_names()
+        )
+
+        with Session(engine) as db:
+            account = db.get(
+                Account,
+                "PRESERVE-H001",
+            )
+
+            user = db.get(User, user_id)
+
+            assert account is not None
+            assert (
+                account.hospital_name
+                == "Preserved Hospital"
+            )
+
+            assert user is not None
+            assert user.email == "preserve@example.test"
+            assert user.full_name == "Preserved Analyst"
+            assert (
+                user.created_at
+                == original_created_at
+            )
+
+            assert user.is_active is True
+
+    finally:
+        engine.dispose()
+
+
+def test_auth_session_migration_persists_session(
+    migrated_database,
+):
+    from datetime import timedelta
+
+    from app.core.session_tokens import (
+        generate_session_token,
+        hash_session_token,
+    )
+    from app.db.types import utc_now
+    from app.models import AuthSession
+
+    _, _, engine = migrated_database
+
+    with Session(engine) as db:
+        user = User(
+            email="session@example.test",
+            full_name="Session Test Analyst",
+            password_hash="test-only-placeholder",
+        )
+
+        db.add(user)
+        db.flush()
+
+        created_at = utc_now()
+
+        raw_token = generate_session_token()
+        digest = hash_session_token(raw_token)
+
+        auth_session = AuthSession(
+            user_id=user.id,
+            token_hash=digest,
+            created_at=created_at,
+            expires_at=(
+                created_at + timedelta(hours=8)
+            ),
+            last_seen_at=created_at,
+        )
+
+        db.add(auth_session)
+        db.commit()
+
+        session_id = auth_session.id
+        user_id = user.id
+
+    with Session(engine) as db:
+        stored = db.get(AuthSession, session_id)
+
+        assert stored is not None
+        assert stored.user_id == user_id
+        assert stored.token_hash == digest
+        assert stored.token_hash != raw_token
+        assert stored.created_at == created_at
+        assert stored.is_usable_at(created_at)
+
+
+def test_auth_session_migration_enforces_constraints(
+    migrated_database,
+):
+    from datetime import timedelta
+
+    from app.db.types import utc_now
+    from app.models import AuthSession
+
+    _, _, engine = migrated_database
+
+    with Session(engine) as db:
+        user = User(
+            email="constraint@example.test",
+            full_name="Constraint Test Analyst",
+            password_hash="test-only-placeholder",
+        )
+
+        db.add(user)
+        db.commit()
+
+        created_at = utc_now()
+
+        invalid_session = AuthSession(
+            user_id=user.id,
+            token_hash="invalid-hash",
+            created_at=created_at,
+            expires_at=(
+                created_at + timedelta(hours=8)
+            ),
+            last_seen_at=created_at,
+        )
+
+        db.add(invalid_session)
+
+        with pytest.raises(IntegrityError):
+            db.commit()
+
+        db.rollback()
+
+
+def test_auth_session_downgrade_preserves_users(
+    migrated_database,
+):
+    from datetime import timedelta
+
+    from app.core.session_tokens import (
+        generate_session_token,
+        hash_session_token,
+    )
+    from app.db.types import utc_now
+    from app.models import AuthSession
+
+    _, database_url, engine = migrated_database
+
+    with Session(engine) as db:
+        user = User(
+            email="downgrade@example.test",
+            full_name="Downgrade Test Analyst",
+            password_hash="test-only-placeholder",
+        )
+
+        db.add(user)
+        db.flush()
+
+        created_at = utc_now()
+
+        db.add(
+            AuthSession(
+                user_id=user.id,
+                token_hash=hash_session_token(
+                    generate_session_token()
+                ),
+                created_at=created_at,
+                expires_at=(
+                    created_at + timedelta(hours=8)
+                ),
+                last_seen_at=created_at,
+            )
+        )
+
+        db.commit()
+
+        user_id = user.id
+
+    engine.dispose()
+
+    run_alembic(
+        database_url,
+        "downgrade",
+        INITIAL_REVISION,
+    )
+
+    actual_tables = set(
+        inspect(engine).get_table_names()
+    )
+
+    expected_tables = (
+        set(Base.metadata.tables)
+        - {"auth_sessions"}
+    )
+
+    assert actual_tables == (
+        expected_tables | {"alembic_version"}
+    )
+
+    with Session(engine) as db:
+        user = db.get(User, user_id)
+
+        assert user is not None
+        assert user.email == "downgrade@example.test"
+
+    engine.dispose()
+
+    run_alembic(
+        database_url,
+        "upgrade",
+        "head",
+    )
+
+    with Session(engine) as db:
+        assert db.get(User, user_id) is not None
+
+        sessions = db.scalars(
+            select(AuthSession)
+        ).all()
+
+        assert sessions == []

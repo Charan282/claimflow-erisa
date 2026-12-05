@@ -2,6 +2,20 @@
 from fastapi import FastAPI
 
 
+
+from fastapi.exceptions import RequestValidationError
+
+from app.api.errors import (
+    sanitized_validation_error_handler,
+)
+
+from app.api.routes.authentication import (
+    router as authentication_router,
+)
+
+
+from app.api.middleware import security_headers_middleware
+
 app = FastAPI(
     title="ClaimFlow API",
     description="Healthcare Claims Recovery Management API",
@@ -24,3 +38,15 @@ def health_check():
         "status": "healthy",
         "service": "claimflow-api",
     }
+
+
+
+app.add_exception_handler(
+    RequestValidationError,
+    sanitized_validation_error_handler,
+)
+
+app.include_router(authentication_router)
+
+
+app.middleware("http")(security_headers_middleware)
