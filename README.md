@@ -372,3 +372,57 @@ Run the automated backend suite with:
 
     python -m pytest -q
 
+## Analyst Work Queue
+
+After signing in, analysts are directed to the prioritized
+claims work queue.
+
+The workspace supports:
+
+- Financially eligible claim prioritization.
+- Appeal deadline and outstanding recovery ordering.
+- Deadline urgency indicators.
+- Missing and inconsistent deadline warnings.
+- Paid status discrepancy detection.
+- Claim, hospital, account and payer search.
+- Workflow status and deadline filters.
+- Paginated results.
+- Navigation to recurring CSV imports.
+
+### Claims Queue API
+
+Authenticated endpoint:
+
+    GET /api/claims/queue
+
+Supported query parameters:
+
+| Parameter | Description |
+|---|---|
+| search | Claim number, hospital, account or payer |
+| status | Workflow status |
+| deadline_bucket | Deadline classification |
+| account_id | Hospital account identifier |
+| offset | Pagination offset |
+| limit | Page size, from 1 to 100 |
+
+The response includes global queue summary metrics and
+filtered, paginated claim results.
+
+### Sample Queue Verification
+
+With the supplied sample datasets imported, the verified
+queue baseline as of December 5, 2026 is:
+
+| Metric | Value |
+|---|---:|
+| Eligible claims | 57 |
+| Outstanding recovery | $1,242,655.04 |
+| Confirmed overdue claims | 1 |
+| Deadlines requiring verification | 3 |
+| Paid status discrepancies | 1 |
+
+Deadline classifications change as the calendar advances.
+
+The backend test suite contains 703 passing tests at this
+development milestone.

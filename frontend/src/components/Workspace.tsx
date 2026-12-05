@@ -1,23 +1,32 @@
-import ImportsPage from './ImportsPage'
 import { useState } from 'react'
 
 import type {
   AuthenticationResponse,
 } from '../types/authentication'
 
+import ClaimsQueue from './ClaimsQueue'
+import ImportsPage from './ImportsPage'
+
+import './Workspace.css'
+
 interface WorkspaceProps {
   session: AuthenticationResponse
   onSignOut: () => Promise<void>
 }
 
+type WorkspacePage = 'queue' | 'imports'
+
 export default function Workspace({
   session,
   onSignOut,
 }: WorkspaceProps) {
+  const [page, setPage] =
+    useState<WorkspacePage>('queue')
+
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleLogout() {
+  async function handleSignOut() {
     if (signingOut) return
 
     setSigningOut(true)
@@ -35,49 +44,77 @@ export default function Workspace({
   }
 
   return (
-    <div className="workspace">
-      <header className="workspace-header">
-        <div className="brand">
-          <span className="brand-mark">CF</span>
-          <div>
-            <strong>ClaimFlow</strong>
-            <small>Analyst workspace</small>
-          </div>
-        </div>
+    <div className="cf-workspace">
+      <header className="cf-header">
+        <div className="cf-header-inner">
+          <div className="cf-brand">
+            <div className="cf-logo">CF</div>
 
-        <div className="user-controls">
-          <div className="user-identity">
-            <strong>{session.analyst.full_name}</strong>
-            <small>{session.analyst.email}</small>
+            <div>
+              <strong>ClaimFlow</strong>
+              <small>Healthcare Claims Recovery</small>
+            </div>
           </div>
 
-          <button
-            className="secondary-button"
-            onClick={handleLogout}
-            disabled={signingOut}
-          >
-            {signingOut ? 'Signing out…' : 'Sign out'}
-          </button>
+          <div className="cf-user">
+            <div className="cf-user-details">
+              <strong>{session.analyst.full_name}</strong>
+              <small>{session.analyst.email}</small>
+            </div>
+
+            <button
+              className="cf-signout"
+              disabled={signingOut}
+              onClick={() => void handleSignOut()}
+            >
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="workspace-content">
-        <p className="eyebrow">ANALYST WORKSPACE</p>
+      <nav
+        className="cf-navigation"
+        aria-label="Workspace navigation"
+      >
+        <div className="cf-navigation-inner">
+          <button
+            className={page === 'queue' ? 'active' : ''}
+            aria-current={
+              page === 'queue' ? 'page' : undefined
+            }
+            onClick={() => setPage('queue')}
+          >
+            Work queue
+          </button>
 
-        <h1>Welcome, {session.analyst.full_name}</h1>
+          <button
+            className={page === 'imports' ? 'active' : ''}
+            aria-current={
+              page === 'imports' ? 'page' : undefined
+            }
+            onClick={() => setPage('imports')}
+          >
+            Data imports
+          </button>
+        </div>
+      </nav>
 
-        <p className="muted">
-          Manage denied and underpaid healthcare claims.
-        </p>
-
+      <main className="cf-content">
         {error && (
-          <div className="error-message" role="alert">
+          <div className="cf-error" role="alert">
             {error}
           </div>
         )}
 
-        <ImportsPage />
+        {page === 'queue'
+          ? <ClaimsQueue />
+          : <ImportsPage />}
       </main>
+
+      <footer className="cf-footer">
+        ClaimFlow · Authorized analyst workspace
+      </footer>
     </div>
   )
 }

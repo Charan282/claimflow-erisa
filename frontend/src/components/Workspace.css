@@ -1,0 +1,141 @@
+.cf-workspace {
+  min-height: 100vh;
+  width: 100%;
+  background: #f5f7fa;
+  color: #172b43;
+}
+
+.cf-header {
+  background: #10243b;
+  color: white;
+}
+
+.cf-header-inner {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 18px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.cf-brand,
+.cf-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cf-logo {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #2563eb;
+  border-radius: 9px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cf-brand strong {
+  display: block;
+  font-size: 20px;
+}
+
+.cf-brand small,
+.cf-user small {
+  display: block;
+  margin-top: 4px;
+  color: #b8c8dc;
+  font-size: 11px;
+}
+
+.cf-user strong {
+  font-size: 13px;
+}
+
+.cf-signout {
+  padding: 9px 14px;
+  border: 1px solid #64748b;
+  background: transparent;
+  color: white;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cf-signout:disabled {
+  opacity: 0.5;
+}
+
+.cf-navigation {
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.cf-navigation-inner {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 32px;
+  display: flex;
+  gap: 24px;
+}
+
+.cf-navigation button {
+  padding: 16px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cf-navigation button.active {
+  color: #1d4ed8;
+  border-bottom-color: #2563eb;
+}
+
+.cf-content {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 30px 32px;
+}
+
+.cf-footer {
+  padding: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.cf-error {
+  padding: 14px;
+  margin-bottom: 16px;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 8px;
+}
+
+@media (max-width: 760px) {
+  .cf-header-inner,
+  .cf-content {
+    padding: 16px;
+  }
+
+  .cf-navigation-inner {
+    padding: 0 16px;
+  }
+
+  .cf-user-details {
+    display: none;
+  }
+
+  .cf-brand small {
+    font-size: 10px;
+  }
+}

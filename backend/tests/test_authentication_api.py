@@ -1045,3 +1045,211 @@ def test_import_unexpected_failure_rollback(
             .select_from(AuditLog)
             .where(AuditLog.action == "IMPORT_FAILED")
         ) == 1
+
+
+# Claims queue integration tests
+
+QUEUE_URL = "/api/claims/queue"
+
+
+@pytest.fixture
+def populated_queue(api_environment):
+    from datetime import date
+    from app.models import Account, Claim
+
+    client, factory, analyst_id = api_environment
+
+    today = date.today()
+
+    with factory.begin() as db:
+        db.add(
+            Account(
+                account_id="QUEUE-H001",
+                hospital_name="Example Regional Hospital",
+                city="Plano",
+                state="TX",
+            )
+        )
+
+        db.flush()
+
+        for number, status, amount, remaining in [
+            ("000001", "New", 100000, -1),
+            ("000002", "Appealed", 300000, 5),
+            ("000003", "New", 200000, 5),
+            ("000004", "Paid", 400000, None),
+            ("000005", "Denied - Final", 500000, 1),
+            ("000006", "New", 0, 1),
+        ]:
+            receipt = (
+                today + timedelta(days=remaining - 180)
+                if remaining is not None
+                else None
+            )
+
+            db.add(
+                Claim(
+                    account_id="QUEUE-H001",
+                    claim_number=number,
+                    patient_ref="SYNTHETIC-PATIENT",
+                    payer_name="Example Payer",
+                    date_of_service=today - timedelta(days=365),
+                    billed_amount_cents=amount,
+                    expected_amount_cents=amount,
+                    denial_date=today - timedelta(days=300),
+                    denial_received_date=receipt,
+                    denial_reason="Synthetic test denial",
+                    source_status=status,
+                    status=status,
+                    source_created_at=utc_now(),
+                )
+            )
+
+    sign_in(client)
+
+    return client
+
+
+def test_queue_requires_authentication(api_environment):
+    client, _, _ = api_environment
+
+    response = client.get(QUEUE_URL)
+
+    assert response.status_code == 401
+
+
+def test_authenticated_queue(populated_queue):
+    response = populated_queue.get(QUEUE_URL)
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["total"] == 4
+
+    assert payload["summary"]["eligible_claims"] == 4
+
+    assert (
+        payload["summary"]["outstanding_amount_cents"]
+        == 1000000
+    )
+
+    assert [
+        item["claim_number"]
+        for item in payload["items"]
+    ] == [
+        "000001",
+        "000002",
+        "000003",
+        "000004",
+    ]
+
+
+def test_queue_excludes_unnecessary_patient_data(
+    populated_queue,
+):
+    response = populated_queue.get(QUEUE_URL)
+
+    assert response.status_code == 200
+
+    for item in response.json()["items"]:
+        assert "patient_ref" not in item
+        assert "denial_reason" not in item
+
+    assert "SYNTHETIC-PATIENT" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"search": "000002"}, 1),
+        ({"search": "regional hospital"}, 4),
+        ({"search": "example payer"}, 4),
+        ({"search": "nonexistent"}, 0),
+        ({"status": "Appealed"}, 1),
+        ({"status": "Paid"}, 1),
+        ({"deadline_bucket": "overdue"}, 1),
+        ({"deadline_bucket": "unknown"}, 1),
+        ({"deadline_bucket": "due_soon"}, 2),
+        ({"account_id": "QUEUE-H001"}, 4),
+        ({"account_id": "UNKNOWN"}, 0),
+    ],
+)
+def test_queue_filters(
+    populated_queue,
+    params,
+    expected,
+):
+    response = populated_queue.get(
+        QUEUE_URL,
+        params=params,
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["total"] == expected
+
+    # Summary represents the entire eligible queue.
+    assert payload["summary"]["eligible_claims"] == 4
+
+
+def test_queue_pagination(populated_queue):
+    first = populated_queue.get(
+        QUEUE_URL,
+        params={"limit": 2, "offset": 0},
+    ).json()
+
+    second = populated_queue.get(
+        QUEUE_URL,
+        params={"limit": 2, "offset": 2},
+    ).json()
+
+    assert first["total"] == 4
+    assert second["total"] == 4
+
+    assert len(first["items"]) == 2
+    assert len(second["items"]) == 2
+
+    first_ids = {
+        item["claim_id"]
+        for item in first["items"]
+    }
+
+    second_ids = {
+        item["claim_id"]
+        for item in second["items"]
+    }
+
+    assert first_ids.isdisjoint(second_ids)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"deadline_bucket": "invalid"},
+        {"status": "invalid"},
+        {"search": "x" * 201},
+    ],
+)
+def test_queue_invalid_query_parameters(
+    populated_queue,
+    params,
+):
+    response = populated_queue.get(
+        QUEUE_URL,
+        params=params,
+    )
+
+    assert response.status_code == 422
+
+
+def test_queue_response_is_not_cached(populated_queue):
+    response = populated_queue.get(QUEUE_URL)
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"

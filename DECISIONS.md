@@ -596,3 +596,118 @@ increase recovered money.
   regulatory compliance.
 - The populated application database is excluded from Git.
 
+## Prioritized Analyst Work Queue
+
+### Queue eligibility
+
+I decided to determine queue eligibility using both the
+workflow status and the actual financial position of a claim.
+
+Claims with a final denial are excluded from the active queue.
+Claims without an outstanding balance are also excluded.
+
+A claim marked Paid can remain eligible when its actual
+recorded payments do not cover the expected recovery amount.
+Such claims display a financial discrepancy warning.
+
+This prevents an imported status from incorrectly representing
+money that has not actually been recovered.
+
+### Deadline prioritization
+
+The queue prioritizes claims using:
+
+1. Earliest reliable appeal deadline.
+2. Highest outstanding amount for equal deadlines.
+3. Stable internal claim identifier for equal priorities.
+
+Appeal deadlines are calculated using 180 calendar days
+from the denial receipt date.
+
+Missing, inconsistent or unrepresentable deadlines are
+classified as requiring verification.
+
+### Handling inconsistent source dates
+
+During browser testing, I observed two claims with
+historical denial receipt dates that preceded their
+recorded denial dates.
+
+Although their calculated deadlines were mathematically
+valid, the underlying date relationships were inconsistent.
+
+I decided not to invent corrected dates or remove these
+claims from the queue.
+
+Instead, unreliable deadlines are excluded from confirmed
+deadline prioritization and exposed through a dedicated
+deadline review filter.
+
+Original source dates and financial balances remain unchanged.
+
+This is an explicit engineering interpretation of the
+challenge's dirty-data and prioritization requirements.
+
+### Financial calculations
+
+Payment totals are aggregated in a database subquery
+rather than queried individually for each claim.
+
+Financial values are represented using integer cents.
+
+Outstanding recovery is calculated from expected recovery
+minus recorded payments, with a minimum value of zero.
+
+### Workspace usability
+
+The authenticated workspace opens directly to the work queue.
+
+Analysts can search claims, filter by workflow status and
+deadline category, navigate paginated results, and access
+the existing data import interface.
+
+Summary cards represent the entire eligible queue.
+Clicking a deadline summary card clears unrelated filters.
+
+### Security
+
+The queue endpoint requires an authenticated analyst session.
+
+The response excludes patient references and denial narratives
+because these are not required for queue prioritization.
+
+API responses are marked as non-cacheable.
+
+### Verification
+
+The supplied sample data produced the following results
+as of December 5, 2026:
+
+- Eligible claims: 57
+- Outstanding recovery: $1,242,655.04
+- Confirmed overdue claims: 1
+- Deadlines requiring verification: 3
+- Paid status discrepancies: 1
+
+The complete backend suite passed 703 automated tests.
+
+Frontend production build, lint, browser acceptance checks,
+dependency validation and Alembic consistency checks passed.
+
+### Trade-offs and future improvements
+
+The current queue aggregates payments in SQL but performs
+final eligibility evaluation, filtering, sorting and pagination
+in Python.
+
+This is suitable for the challenge dataset but should move
+toward database-side processing for larger workloads.
+
+The current date is determined by the backend server.
+A configurable business timezone is a future improvement.
+
+Frontend navigation currently uses React state rather than
+URL-based routing.
+
+Frontend browser acceptance checks are manual.
+Automated browser coverage remains a future improvement.

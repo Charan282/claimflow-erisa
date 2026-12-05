@@ -55,3 +55,8 @@ app.middleware("http")(security_headers_middleware)
 from app.api.routes.imports import router as imports_router
 
 app.include_router(imports_router)
+
+
+from app.api.routes.claims import router as claims_router
+
+app.include_router(claims_router)

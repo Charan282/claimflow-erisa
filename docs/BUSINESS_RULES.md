@@ -172,7 +172,11 @@ A claim that is approaching its appeal deadline needs immediate attention becaus
 
 When two claims have the same deadline, I want to give priority to the claim with a higher outstanding amount.
 
-For claims where the appeal deadline is unknown, I will display a separate warning so that analysts are aware that some information needs to be reviewed.
+Claims with missing, inconsistent or unrepresentable appeal deadlines require verification. They remain eligible when they have an outstanding balance and are not finally denied, but are placed after claims with reliable deadlines.
+
+A denial receipt date that precedes the denial date is treated as unreliable. Original source dates are preserved rather than silently corrected.
+
+Claims marked Paid with an outstanding balance remain eligible and display a financial discrepancy warning. Claims with no outstanding balance are excluded from the active queue.
 
 ### BR-008 — Activity History
 
