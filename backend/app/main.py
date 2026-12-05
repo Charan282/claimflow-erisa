@@ -50,3 +50,8 @@ app.include_router(authentication_router)
 
 
 app.middleware("http")(security_headers_middleware)
+
+
+from app.api.routes.imports import router as imports_router
+
+app.include_router(imports_router)

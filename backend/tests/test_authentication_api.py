@@ -726,3 +726,322 @@ def test_login_rate_limit(
                 AuditLog.action == "AUTH_LOGIN_FAILED"
             )
         ) == 3
+
+
+# Authenticated dataset import tests.
+
+from app.models import Account, ImportRun, ImportIssue
+from app.services.imports.orchestration import (
+    MAX_UPLOAD_BYTES,
+)
+
+
+IMPORT_URL = "/api/imports"
+
+ACCOUNT_CSV = (
+    b"account_id,hospital_name,city,state\n"
+    b"H001,Example Hospital,Plano,TX\n"
+)
+
+
+def import_headers(filename="accounts.csv"):
+    return {
+        **HEADERS,
+        "Content-Type": "text/csv",
+        "X-Filename": filename,
+    }
+
+
+def authenticate_import_client(client, factory):
+    # Use the isolated test database's existing analyst.
+    from app.services.authentication import issue_session
+
+    with factory() as db:
+        with db.begin():
+            user = db.scalar(
+                select(User).where(
+                    User.is_active.is_(True)
+                )
+            )
+
+            issued = issue_session(
+                db,
+                user_id=user.id,
+            )
+
+    client.cookies.set(COOKIE, issued.token)
+
+
+def test_import_requires_authentication(api_environment):
+    client, _, _ = api_environment
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=ACCOUNT_CSV,
+    )
+
+    assert response.status_code == 401
+
+
+def test_import_history_requires_authentication(api_environment):
+    client, _, _ = api_environment
+
+    assert client.get(IMPORT_URL).status_code == 401
+
+    assert client.get(
+        f"{IMPORT_URL}/1/issues"
+    ).status_code == 401
+
+
+def test_import_success_and_repeat(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    first = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=ACCOUNT_CSV,
+    )
+
+    assert first.status_code == 201
+    assert first.json()["status"] == "completed"
+    assert first.json()["inserted_rows"] == 1
+
+    second = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=ACCOUNT_CSV,
+    )
+
+    assert second.status_code == 201
+    assert second.json()["skipped_rows"] == 1
+    assert second.json()["inserted_rows"] == 0
+
+    history = client.get(IMPORT_URL)
+
+    assert history.status_code == 200
+    assert len(history.json()) == 2
+
+    with factory() as db:
+        assert db.scalar(
+            select(func.count()).select_from(Account)
+        ) == 1
+
+        assert db.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.action == "IMPORT_COMPLETED")
+        ) == 2
+
+
+def test_invalid_csv_import(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=b"wrong,headers\n1,2\n",
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "failed"
+
+    run_id = response.json()["id"]
+
+    issues = client.get(
+        f"{IMPORT_URL}/{run_id}/issues"
+    )
+
+    assert issues.status_code == 200
+    assert issues.json()[0]["error_code"] == "INVALID_CSV"
+
+    assert "source_payload" not in issues.json()[0]
+
+
+def test_import_with_row_issues(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=(
+            ACCOUNT_CSV
+            + b"H002,,Dallas,TX\n"
+        ),
+    )
+
+    assert response.status_code == 201
+
+    result = response.json()
+
+    assert result["status"] == "completed_with_issues"
+    assert result["inserted_rows"] == 1
+    assert result["rejected_rows"] == 1
+    assert result["total_rows"] == 2
+
+    issues = client.get(
+        f"{IMPORT_URL}/{result['id']}/issues"
+    ).json()
+
+    assert len(issues) == 1
+    assert "source_payload" not in issues[0]
+
+
+def test_import_origin_protection(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    headers = import_headers()
+    headers["Origin"] = "https://untrusted.example.com"
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=headers,
+        content=ACCOUNT_CSV,
+    )
+
+    assert response.status_code == 403
+
+
+def test_import_size_limit(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=b"x" * (MAX_UPLOAD_BYTES + 1),
+    )
+
+    assert response.status_code == 413
+
+
+def test_import_content_type(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    headers = import_headers()
+    headers["Content-Type"] = "application/json"
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=headers,
+        content=ACCOUNT_CSV,
+    )
+
+    assert response.status_code == 415
+
+
+def test_import_invalid_filename(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers("accounts.exe"),
+        content=ACCOUNT_CSV,
+    )
+
+    assert response.status_code == 400
+
+
+def test_import_unknown_dataset(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    response = client.post(
+        f"{IMPORT_URL}/unknown",
+        headers=import_headers(),
+        content=ACCOUNT_CSV,
+    )
+
+    assert response.status_code == 422
+
+
+def test_import_unknown_run(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    response = client.get(
+        f"{IMPORT_URL}/999999/issues"
+    )
+
+    assert response.status_code == 404
+
+
+def test_import_pagination_validation(api_environment):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    assert client.get(
+        f"{IMPORT_URL}?limit=101"
+    ).status_code == 422
+
+    assert client.get(
+        f"{IMPORT_URL}?offset=-1"
+    ).status_code == 422
+
+
+def test_import_unexpected_failure_rollback(
+    api_environment,
+    monkeypatch,
+):
+    client, factory, _ = api_environment
+
+    authenticate_import_client(client, factory)
+
+    from app.core.enums import DatasetType
+    from app.services.imports import orchestration
+    from app.services.imports.accounts import import_account
+
+    def failing_importer(db, *, row, import_run_id):
+        if row.values["account_id"] == "H002":
+            raise RuntimeError("Synthetic test failure")
+
+        return import_account(
+            db,
+            row=row,
+            import_run_id=import_run_id,
+        )
+
+    monkeypatch.setitem(
+        orchestration.IMPORTERS,
+        DatasetType.ACCOUNTS,
+        failing_importer,
+    )
+
+    response = client.post(
+        f"{IMPORT_URL}/accounts",
+        headers=import_headers(),
+        content=(
+            ACCOUNT_CSV
+            + b"H002,Second Hospital,Dallas,TX\n"
+        ),
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "failed"
+
+    with factory() as db:
+        assert db.scalar(
+            select(func.count()).select_from(Account)
+        ) == 0
+
+        assert db.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.action == "IMPORT_FAILED")
+        ) == 1

@@ -280,3 +280,95 @@ npm run lint
 The authentication milestone establishes a baseline
 of 497 passing backend automated tests, a successful
 frontend production build, and a passing ESLint check.
+
+## Importing hospital datasets
+
+After initializing the database, provisioning an analyst
+and starting both application servers, sign in at:
+
+http://127.0.0.1:5173
+
+The authenticated workspace provides a Data Imports page.
+
+Import the supplied files from the `data/` directory in
+the following order:
+
+| Dataset | File |
+| --- | --- |
+| Hospital accounts | accounts.csv |
+| Claims | claims.csv |
+| Payments | payments.csv |
+| Activities | activities.csv |
+
+Select the corresponding dataset type before uploading
+each file. The maximum upload size is 5 MiB.
+
+Each import reports inserted, updated, skipped and
+rejected rows. Import history and issue details remain
+available after processing.
+
+### Expected sample results
+
+Starting with an empty business database:
+
+| Dataset | Source rows | Inserted | Skipped | Rejected |
+| --- | ---: | ---: | ---: | ---: |
+| Accounts | 8 | 8 | 0 | 0 |
+| Claims | 65 | 65 | 0 | 0 |
+| Payments | 16 | 13 | 1 | 2 |
+| Activities | 135 | 135 | 0 | 0 |
+
+Five claim data quality warnings are expected:
+
+- Two missing payer names.
+- Two inconsistent denial date combinations.
+- One missing denial receipt date.
+
+The two rejected payment rows reference unknown claims.
+
+### Financial reconciliation
+
+| Description | Amount |
+| --- | ---: |
+| Raw source payments | $111,843.79 |
+| Duplicate payment excluded | $2,780.55 |
+| Unmatched payments excluded | $2,400.00 |
+| Validated recovered money | $106,663.24 |
+| Reconciliation difference | $0.00 |
+
+Reimporting the payments file inserts zero additional
+payments, skips fourteen rows and rejects the same two
+unmatched rows.
+
+### Import API
+
+All import endpoints require an authenticated analyst.
+
+| Method | Endpoint |
+| --- | --- |
+| POST | /api/imports/{dataset} |
+| GET | /api/imports |
+| GET | /api/imports/{run_id}/issues |
+
+The upload endpoint accepts a raw CSV request body,
+a text/csv content type and an X-Filename header.
+Mutation requests require the configured trusted origin.
+
+A created import run can have a failed processing status.
+Clients must inspect the returned import status rather
+than relying only on the HTTP status code.
+
+### Independent sample verification
+
+From the backend directory, with the virtual environment
+activated:
+
+    python ../scripts/verify_sample_import.py
+
+The verification script uses an isolated temporary
+database and does not populate the application database.
+
+Run the automated backend suite with:
+
+    python -m pytest -q
+

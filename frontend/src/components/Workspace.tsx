@@ -1,3 +1,4 @@
+import ImportsPage from './ImportsPage'
 import { useState } from 'react'
 
 import type {
@@ -75,23 +76,7 @@ export default function Workspace({
           </div>
         )}
 
-        <section className="session-card">
-          <span className="status-label">
-            Authenticated session
-          </span>
-
-          <h2>Your workspace is ready</h2>
-
-          <p>
-            Claims management and recovery analytics
-            will be available here as development progresses.
-          </p>
-
-          <small>
-            Session expires: {' '}
-            {new Date(session.expires_at).toLocaleString()}
-          </small>
-        </section>
+        <ImportsPage />
       </main>
     </div>
   )

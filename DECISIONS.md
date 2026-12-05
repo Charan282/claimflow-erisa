@@ -461,3 +461,138 @@ The browser verification checklist covers login,
 invalid credentials, session restoration, logout,
 password visibility, responsive layout, and backend
 connection recovery.
+
+## CSV import and data quality decisions
+
+### CSV parsing and normalization
+
+Use Python's standard CSV library rather than introducing
+a dataframe dependency for transactional imports.
+
+Accept UTF-8 files, including UTF-8 BOM, normalize header
+whitespace and case, and allow additional source columns.
+
+Required headers are dataset-specific. Missing or
+duplicate normalized headers fail the file-level import.
+
+Malformed row widths are recorded as row-level issues
+when the surrounding CSV structure remains parseable.
+
+Preserve identifier leading zeros. Normalize monetary
+values to integer cents and accept supported ISO and
+US month/day/year date formats.
+
+Timezone-naive source timestamps are interpreted as UTC.
+This is an assumption because the source does not provide
+an explicit timezone contract for naive timestamps.
+
+### Claim identity and history
+
+Claims are identified by account ID and claim number,
+rather than claim number alone.
+
+Source versions are retained separately from the current
+claim record. Older versions must not overwrite newer
+source facts. Identical versions are skipped, while
+conflicting content at the same timestamp requires review.
+
+Source status and analyst workflow status are separate
+concepts. Imported payment status is not evidence that
+money has actually been received.
+
+### Payment integrity
+
+Payments are deduplicated using claim identity and
+payment reference.
+
+Identical payment records are skipped. Conflicting
+records require review rather than silently overwriting
+previously accepted financial transactions.
+
+Unmatched payments are excluded from recovered revenue
+and recorded as import issues.
+
+The supplied sample contains one duplicate payment
+worth $2,780.55 and two unmatched payments totaling
+$2,400.00.
+
+Validated recovered money is $106,663.24, with a
+reconciliation difference of zero.
+
+### Activity history
+
+Imported activities use normalized source fingerprints
+for duplicate prevention.
+
+Imported author names are historical attribution and
+do not automatically create authenticated users.
+
+Identical source communications may be indistinguishable
+without a stable upstream activity identifier.
+
+### Import orchestration
+
+Import attempts are registered independently of their
+business processing transaction.
+
+Accepted records, row issues and completion audit records
+are committed together. Unexpected processing failures
+roll back the business transaction and record a failed run.
+
+Imports are serialized within the backend process.
+This is not a distributed locking mechanism.
+
+The API uses raw CSV request bodies with a 5 MiB upload
+limit and synchronous processing in a worker thread.
+
+Import history and issue responses require authentication.
+Raw rejected source payloads are not exposed through
+the import issue API.
+
+### Frontend import experience
+
+Use native React and TypeScript components without
+additional frontend dependencies.
+
+Provide dataset selection, file upload, processing
+results, import history, issue inspection and pagination.
+
+Display completed-with-issues separately from completed
+and failed imports.
+
+### Verification
+
+The sample datasets were imported through both isolated
+verification scripts and the authenticated browser UI.
+
+The persistent database contained:
+
+- 8 hospital accounts.
+- 65 claims and 65 claim versions.
+- 13 validated payments.
+- 135 historical activities.
+- $106,663.24 in actual recovered payments.
+
+SQLite integrity and foreign key checks passed.
+
+An incorrect dataset selection was rejected and retained
+in import history. Repeated payment imports did not
+increase recovered money.
+
+### Known limitations and future improvements
+
+- Automatic reconciliation of previously unmatched
+  payment issues is not implemented.
+- Repeated rejected rows create separate issue occurrences.
+- Interrupted import runs may remain in processing status.
+- Import serialization is limited to one backend process.
+- Large imports are processed in memory.
+- Payment reversals and negative adjustments require a
+  defined source contract.
+- Frontend automated tests and centralized session
+  expiration handling remain pending.
+- SQLite is appropriate for the local challenge but this
+  implementation does not claim production healthcare
+  regulatory compliance.
+- The populated application database is excluded from Git.
+
