@@ -89,10 +89,7 @@ This makes debugging easier because I know what changes I have recently made and
 
 **Current progress:** The database foundation, database integration tests, financial calculation tests, and migration lifecycle tests have now been implemented. At the completion of the database foundation milestone, all 204 automated backend tests passed.
 
-**What is still pending:** Automated frontend tests, authentication, CSV import workflows, complete business-rule enforcement, and end-to-end application testing will be implementegit diff -- ../DECISIONS.md
-git add ../DECISIONS.md
-git commit -m "docs: document activity management engineering decisions"
-git push origin maind as the corresponding features are developed.
+**What is still pending:** Automated frontend tests, authentication, CSV import workflows, complete business-rule enforcement, and end-to-end application testing will be implemented as the corresponding features are developed.
 
 My approach is to make sure that the existing functionality is stable before introducing new features, rather than adding everything at once and dealing with multiple issues later.
 
