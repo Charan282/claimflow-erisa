@@ -1,102 +1,185 @@
-# ERISA Recovery Developer Challenge: Mini Claims CRM
+# ClaimFlow
 
-This challenge **is** the application for our **Software Engineer, Claims Platform** opening. Build it, put it on GitHub, and send us the link.
+A healthcare claims recovery management application built
+for the ERISA Recovery Developer Challenge.
 
-**Role:** [Software Engineer, Claims Platform](https://www.erisarecovery.com/careers/software-engineer), full-time and on-site in Plano, TX.<br>
-**Applications:** Open until the role is filled. We review submissions as they arrive.
+ClaimFlow is designed to help claims analysts manage denied
+and underpaid hospital claims, track actual financial recovery,
+prioritize appeal deadlines, and maintain an accountable
+history of claim-related work.
 
-## The business
+## Development Status
 
-Insurance companies deny or underpay hospital claims every day. ERISA Recovery works those claims for hospitals: our analysts file appeals, call the insurance company (the **payer**) to follow up, and track every payment until the claim is resolved.
+The frontend and backend foundation, relational database,
+database migrations, financial calculation service, and
+database-level integrity constraints are implemented.
 
-A few things are true about our work:
+Authentication, CSV imports, analyst workflows, recovery
+dashboards, and AI features are under development.
 
-- An appeal has to be filed within **180 days of the day we receive the denial letter**. Miss that window and the money is gone for good.
-- A claim is paid when the payer's money arrives, not when someone says it will.
-- A final denial closes a claim. A person can reopen it, but we always need to know why.
-- Every morning, each analyst needs to know which claims to work first. Deadlines matter most; after that, the money still owed.
-- Hospitals send us their claims again and again. The most recent version of a claim is the one we trust.
-- Call notes record what a payer's rep said. Reps are often wrong.
-- Claims data contains patient information. Treat this data as if it were real.
+## Technology Stack
 
-## What to build
-
-A small CRM our analysts could use every day. It should let them:
-
-- Sign in, so we always know who did what.
-- Import the claim files a hospital sends us.
-- See the claims to work today, in the right order.
-- Open a claim and see its history and payments.
-- Log their work on a claim, whether it was a call, an email, a chat or a note, and correct an entry when they get something wrong.
-- Change a claim's status as it moves toward payment or a final denial.
-- See a dashboard of the money we've recovered: this month, over time, by hospital and by payer.
-- Get an AI-written summary of a claim's history, and an AI-written narrative for the dashboard.
-
-Our analysts are busy and not technical. If they can't use your app without help, it doesn't matter how good the code is.
-
-**Required stack:** a **React** frontend and a **FastAPI** backend, with a SQL database that runs locally with no setup (SQLite is fine). You design the database and the API. Everything else is your choice: pick your libraries the way you would at work.
-
-## The data
-
-The four files in [`data/`](data/) are a sample of what hospitals send us. All of it is made up: there are no real patients, hospitals or payers.
-
-| File | What it holds |
+| Layer | Technology |
 |---|---|
-| `accounts.csv` | The hospitals we work for |
-| `claims.csv` | Denied claims |
-| `payments.csv` | Payments from payers |
-| `activities.csv` | Calls and notes logged by analysts |
+| Frontend | React, TypeScript, Vite |
+| Backend | Python, FastAPI |
+| Database | SQLite |
+| ORM | SQLAlchemy |
+| Migrations | Alembic |
+| Testing | Pytest |
+| AI integration | OpenAI-compatible Chat Completions API (planned) |
 
-The files come from different hospital systems, and they are not clean. Finding the problems and deciding how to handle them is part of the challenge. Write down what you found and what you decided.
+## Prerequisites
 
-New files arrive every week in the same format, so your app must be able to import more of them, not just this sample. We'll test it with data you haven't seen.
+- Python 3.12
+- Node.js 22
+- npm
+- Git
 
-## AI features
+## Quick Start
 
-We'll run your app against our own model server, so configure the AI through these environment variables, and don't hardcode a provider or a model:
+Clone the repository and open its root directory.
 
+### 1. Initialize the backend
+
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
 ```
+
+The migration creates the local SQLite database automatically.
+No external database server is required.
+
+The default database location is `backend/claimflow.db`.
+
+### 2. Start the backend
+
+```bash
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+Backend: http://127.0.0.1:8000
+
+API documentation: http://127.0.0.1:8000/docs
+
+Health endpoint: http://127.0.0.1:8000/api/health
+
+### 3. Start the frontend
+
+Open a separate terminal from the repository root.
+
+```bash
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+Frontend: http://127.0.0.1:5173
+
+The frontend currently displays application connectivity
+information. Business features will be added incrementally.
+
+## Sample Data
+
+The original fictional challenge datasets are available
+under `data/`.
+
+- accounts.csv
+- claims.csv
+- payments.csv
+- activities.csv
+
+The CSV import engine is under development. Database
+initialization currently creates an empty database.
+
+Sample-data loading instructions will be added when the
+import workflow is implemented.
+
+## Configuration
+
+The backend supports the DATABASE_URL environment variable
+to override the default database location.
+
+The planned AI integration will use:
+
+```dotenv
 LLM_BASE_URL=http://localhost:11434/v1
 LLM_MODEL=llama3.1
 LLM_API_KEY=not-needed-for-local
 ```
 
-Any server that speaks the OpenAI Chat Completions API must work. You don't need a paid account: [Ollama](https://ollama.com) and [LM Studio](https://lmstudio.ai) run models locally for free.
+These AI settings are reserved for the upcoming integration.
 
-## What to submit
+## Testing
 
-A link to a **public GitHub repository** that you created. Please don't fork this repository: use the **Use this template** button, or copy the files into a new repository of your own. Include:
+From the backend directory, with the virtual environment active:
 
-- The frontend and the backend.
-- Your commit history, so commit as you go.
-- A `README.md` that gets your app running in as few commands as possible, starting with an empty database and loading the sample data.
-- A `DECISIONS.md` with the problems you found, the decisions and assumptions you made, and what you would do with more time.
-- Tests where you think they matter.
-- A `.env.example` with no real keys.
+```bash
+python -m pytest -q
+```
 
-## How to apply
+At the database foundation milestone, 204 automated backend
+tests passed, including 15 migration integration tests.
 
-Email **careers@erisarecovery.com** with your resume and the link to your repository. If you also applied on LinkedIn or Indeed, you still need to send this email.
+To verify the initialized database schema:
 
-## What we look for
+```bash
+python ../scripts/verify_migrated_schema.py
+python -m alembic check
+```
 
-- Your app gets the business right, including with data it hasn't seen.
-- A new analyst can use it without help.
-- Your code is clear, and you use FastAPI, React and well-known libraries well instead of rebuilding what they already do.
-- It's built like software we'd run in production: secure, observable, and ready to grow past this sample.
-- You can explain every part of your code and why you built it that way.
+Migration tests use isolated temporary databases.
 
-**AI coding tools are allowed.** Use whatever helps you, as long as you understand what you submit.
+To verify the frontend:
 
-## What happens next
+```bash
+cd frontend
+npm run lint
+npm run build
+```
 
-1. We review every submission.
-2. Our top candidates are invited to a Microsoft Teams call to walk us through their code, sharing their screen.
-3. We check references and make an offer.
+Run these frontend commands from the repository root.
 
-## Fine print
+## Repository Structure
 
-- **The data is fictional.** All data in this repository is made up.
-- **Your code stays yours.** You keep ownership of it, and we won't use it in our products.
-- **Accommodations.** If you need an accommodation to complete the challenge, email careers@erisarecovery.com.
-- **Equal opportunity.** ERISA Recovery is an equal opportunity employer.
+```text
+claimflow-erisa/
+├── backend/
+│   ├── alembic/
+│   ├── app/
+│   │   ├── core/
+│   │   ├── db/
+│   │   ├── models/
+│   │   └── services/
+│   └── tests/
+├── frontend/
+├── data/
+├── docs/
+├── scripts/
+├── DECISIONS.md
+└── README.md
+```
+
+## Documentation
+
+- [Engineering Decisions](DECISIONS.md)
+- [Business Rules and Data Contracts](docs/BUSINESS_RULES.md)
+- [Original Challenge Requirements](docs/CHALLENGE.md)
+
+## Security and Data Handling
+
+The supplied datasets are fictional but are treated as
+sensitive healthcare information.
+
+Local database files, environment secrets, virtual
+environments, and generated files are excluded from Git.
+
+The current implementation is a development-stage
+application, not a production healthcare system.
+Authentication, authorization, sensitive-data handling,
+and additional security controls are still under development.
+
+Do not use real patient information with this development build.

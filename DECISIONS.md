@@ -87,6 +87,287 @@ This makes debugging easier because I know what changes I have recently made and
 - Frontend and backend communication is working properly.
 - Backend connectivity failure and recovery scenarios were manually tested successfully.
 
-**What is still pending:** I have not yet implemented automated frontend tests, database integration tests, or business-rule validation. I will add these as I develop the respective features.
+**Current progress:** The database foundation, database integration tests, financial calculation tests, and migration lifecycle tests have now been implemented. At the completion of the database foundation milestone, all 204 automated backend tests passed.
+
+**What is still pending:** Automated frontend tests, authentication, CSV import workflows, complete business-rule enforcement, and end-to-end application testing will be implemented as the corresponding features are developed.
 
 My approach is to make sure that the existing functionality is stable before introducing new features, rather than adding everything at once and dealing with multiple issues later.
+
+## 008 — Dataset Analysis Before Implementation
+
+**Decision:** Before designing the database or implementing the import engine, I decided to inspect and profile all four supplied CSV datasets.
+
+**Why I chose this approach:** I did not want to design the database based only on column names or assumptions. Understanding the actual data helped me identify relationships, missing values, duplicate records, inconsistent formats, and potential financial reconciliation problems.
+
+I created separate Python scripts for dataset profiling, detailed data quality analysis, and inspection of dirty values.
+
+**Findings:**
+
+| Dataset | Source records |
+|---|---:|
+| Accounts | 8 |
+| Claims | 65 |
+| Activities | 135 |
+| Payments | 16 |
+| Total | 224 |
+
+The analysis identified:
+
+- 81 non-ISO date values.
+- 11 monetary values requiring normalization.
+- Two claims with missing payer names.
+- One claim with a missing denial receipt date.
+- Eight claims with missing follow-up dates.
+- One duplicate payment record.
+- Two payment records referencing unknown claims.
+- A claim number shared by two different hospital accounts.
+
+All observed non-ISO dates could be interpreted using the US month/day/year convention. However, 36 of those dates were ambiguous without a known source convention.
+
+**Trade-off:** This analysis required additional effort before feature development, but it helped me avoid incorrect assumptions about claim identity, payment accuracy, and date handling.
+
+The supplied datasets are examples, not a complete definition of every possible future input. The import engine must therefore validate incoming records independently rather than rely on these specific findings.
+
+## 009 — SQLite, SQLAlchemy and Alembic
+
+**Decision:** I selected SQLite as the local relational database, SQLAlchemy as the ORM, and Alembic for database schema migrations.
+
+**Why I chose this approach:** The challenge requires an application that can run locally without unnecessary infrastructure setup. SQLite allows a reviewer to initialize the database without installing or configuring a separate database server.
+
+SQLAlchemy provides a structured way to define models, relationships, constraints, queries, and transactions.
+
+I selected Alembic because I wanted database schema changes to be explicit, reproducible, and version-controlled instead of automatically creating or modifying tables during application startup.
+
+**Implementation:** The database location is configurable through DATABASE_URL. The default database is stored locally under backend/claimflow.db.
+
+I enabled SQLite foreign key enforcement on database connections and configured a busy timeout to reduce immediate failures during temporary database locking.
+
+**Trade-off:** SQLite has limitations around concurrent writes, type enforcement, and production-scale workloads. A future deployment with higher concurrency may require PostgreSQL and additional migration testing.
+
+The local database is not encrypted, and this implementation should not be treated as a production-ready healthcare data environment.
+
+## 010 — Claim Identity and Version History
+
+**Decision:** I use the combination of account_id and claim_number as the external business identity of a claim, while maintaining an internal database-generated claim ID.
+
+**Why I chose this approach:** The supplied data contains the same claim number under two different hospital accounts. Treating claim_number as globally unique would incorrectly merge unrelated claims and could associate payments or activities with the wrong hospital.
+
+I also created a separate claim_versions table to preserve source claim history.
+
+**Intended import behavior:**
+
+- A newer valid source version updates the current source claim information.
+- An older version must not overwrite newer information.
+- An identical version can be skipped.
+- Conflicting records with the same source timestamp require review.
+- Historical source versions remain available for investigation.
+
+I separated source_status from the application's workflow status so that incoming hospital data does not automatically erase an analyst's decisions.
+
+**Trade-off:** Maintaining both a current claim record and historical versions introduces additional storage and synchronization requirements.
+
+The database structure and uniqueness constraints are implemented. Version selection, conflict resolution, and workflow precedence must still be enforced by the import and workflow services.
+
+## 011 — Monetary Precision and Financial Recovery
+
+**Decision:** I store monetary amounts as integer cents rather than floating-point numbers.
+
+**Why I chose this approach:** Financial calculations must remain accurate when processing payments, expected recovery, outstanding balances, and dashboard totals. Floating-point arithmetic can introduce rounding differences that are undesirable in financial reconciliation.
+
+I use Decimal where decimal arithmetic is required, including recovery percentage calculations.
+
+The financial service calculates recovery from actual recorded payments rather than claim status or promises mentioned in activity notes.
+
+The current calculation rules are:
+
+- Recovered amount equals the sum of accepted payments.
+- Outstanding amount equals expected amount minus recovered amount, with a minimum of zero.
+- Overpayment equals recovered amount minus expected amount, with a minimum of zero.
+- Recovery percentage is undefined when the expected amount is zero.
+
+**Trade-off:** Integer cents assume a two-decimal currency representation. Multi-currency support and currencies with different precision requirements would require additional design.
+
+The current payment model supports positive payments. Refunds, reversals, and other financial adjustments are not yet supported.
+
+## 012 — Payment Deduplication and Reconciliation
+
+**Decision:** I use the combination of the internal claim ID and payment reference to identify a payment uniquely.
+
+**Why I chose this approach:** Duplicate payment records must not increase the reported amount of money recovered.
+
+The source data contains an exact duplicate payment and two payments referencing claims that do not currently exist.
+
+My independent dataset analysis produced the following reconciliation baseline:
+
+| Description | Amount |
+|---|---:|
+| Raw source payments | $111,843.79 |
+| Duplicate payment | $2,780.55 |
+| Unique payments | $109,063.24 |
+| Unmatched payments | $2,400.00 |
+| Matched payments | $106,663.24 |
+| Reconciliation difference | $0.00 |
+
+These figures are source-data analysis results, not amounts already imported into the application.
+
+The planned import behavior is to skip identical duplicate payments, report conflicting payment references, and retain unmatched records as import issues for later investigation.
+
+**Assumption:** A payment reference is unique within a claim. The same reference may appear under different claims. This assumption should be confirmed with the business before production use.
+
+**Trade-off:** Unmatched payments are excluded from recognized claim recovery until they can be associated with a valid claim. This avoids overstating recovery but requires a reconciliation workflow.
+
+## 013 — Appeal Deadlines and Missing Information
+
+**Decision:** I calculate the appeal deadline as 180 calendar days after the denial receipt date, following the challenge's stated business rule.
+
+**Why I chose this approach:** The denial date and the date the hospital received the denial are different business events. Using the denial date as a substitute could produce an incorrect deadline.
+
+The source data includes a claim without a denial receipt date. I therefore allow the receipt date to be nullable and represent the corresponding appeal deadline as unknown.
+
+I also preserve missing payer and follow-up information instead of inventing replacement values.
+
+**Trade-off:** Claims with unknown deadlines cannot be prioritized using an exact deadline. The future work queue must clearly identify these records so that analysts can investigate them.
+
+The 180-day calculation follows the challenge specification and is not intended as a general legal deadline calculator.
+
+## 014 — Import Tracking and Data Quality Issues
+
+**Decision:** I created separate import_runs and import_issues tables.
+
+**Why I chose this approach:** Hospital files may contain valid records alongside invalid, duplicate, or incomplete records. I wanted to preserve visibility into what happened during each import rather than silently discard problematic information.
+
+The import run model records the dataset type, filename, file hash, importing user, processing status, timestamps, and row counts.
+
+The import issue model records the affected row, error code, severity, message, optional source payload, and resolution information.
+
+The database includes constraints for nonnegative row counts, completed import reconciliation, and issue resolution attribution.
+
+**Trade-off:** Retaining source payloads improves troubleshooting but may also retain sensitive information. Access to these records must be restricted, and raw payloads should not be written to ordinary application logs.
+
+The import engine, retry behavior, issue resolution workflow, and unmatched payment reconciliation remain to be implemented.
+
+## 015 — Activity History and Corrections
+
+**Decision:** I created separate activities and activity_corrections tables rather than designing corrections as destructive updates to original notes.
+
+**Why I chose this approach:** A payer representative may provide incorrect information, and an analyst may later need to correct an entry. Preserving the original activity and its correction history makes it possible to understand what was originally recorded and what subsequently changed.
+
+The activity model supports calls, emails, chats, and notes.
+
+I distinguish imported author names from authenticated application users so that historical source authors do not automatically become application accounts.
+
+For imported activities, I introduced a source fingerprint field to support duplicate detection. Manual activities are not subject to the same fingerprint requirement.
+
+**Trade-off:** A fingerprint based on source content could treat two genuinely identical interactions as duplicates. This is a limitation when the source does not provide a stable activity identifier.
+
+The correction service must still enforce allowed fields, correction reasons, user attribution, effective history reconstruction, and transactional consistency.
+
+Separate history tables alone do not guarantee immutability.
+
+## 016 — Audit Logging and Claim Reopening
+
+**Decision:** I created a centralized audit_logs table to record significant application operations.
+
+**Why I chose this approach:** Changes to claims, financial records, import issues, and activity history may need to be investigated later. A centralized audit model provides a consistent structure for recording the actor, action, affected entity, relevant changes, reason, and timestamp.
+
+The database requires a user and a nonempty reason for the canonical CLAIM_REOPENED audit action.
+
+I also tested that a claim update and its audit record can be committed together, and that an invalid audit record causes the associated transaction to be rolled back.
+
+**Trade-off:** The centralized entity reference is flexible but does not provide a database foreign key to every possible audited entity.
+
+The service layer must enforce canonical actions, authorization, correct actor attribution, sensitive-data redaction, and append-only audit behavior.
+
+Passwords, authentication tokens, and unnecessary patient information must not be included in audit records.
+
+## 017 — UTC Timestamps and Business Dates
+
+**Decision:** I distinguish business dates from application event timestamps.
+
+**Why I chose this approach:** Dates such as service dates, denial receipt dates, payment dates, and appeal deadlines represent calendar-based business events.
+
+Application events such as imports, audit entries, and corrections require consistent timestamps for historical ordering.
+
+I implemented a custom SQLAlchemy UTCDateTime type that requires timezone-aware datetime values, normalizes them to UTC for storage, and restores UTC timezone information when they are read through the ORM.
+
+Alembic renders this custom application type as a standard database DateTime column.
+
+**Trade-off:** SQLite does not independently enforce the application's timezone normalization rules. Direct database writes outside the ORM could bypass those rules.
+
+The import engine must still apply an explicit timezone policy when source timestamps do not contain timezone information.
+
+## 018 — Database Constraints and Transaction Boundaries
+
+**Decision:** I use database-level constraints in addition to planned application-level validation.
+
+**Why I chose this approach:** Application validation provides useful error messages, but database constraints provide another layer of protection against invalid or inconsistent records.
+
+The schema contains ten application tables, 95 columns, 51 check constraints, 14 foreign keys, five unique constraints, and 17 explicit indexes.
+
+I selected restrictive foreign key deletion behavior for records whose removal could damage historical or financial relationships.
+
+Database sessions are managed through a shared dependency, while transaction commits are controlled explicitly by the relevant application service.
+
+**Trade-off:** SQLite does not enforce every declared string length or application type restriction. API schemas and service-level validation are still necessary.
+
+Database constraints also cannot enforce every business workflow, such as selecting the latest claim version or authorizing a status transition.
+
+## 019 — Migration Reproducibility and Testing Strategy
+
+**Decision:** I test database models using isolated temporary databases and separately test the actual Alembic migration lifecycle.
+
+**Why I chose this approach:** SQLAlchemy model tests verify model behavior, but they do not independently prove that a reviewer can initialize the database using the migration files.
+
+I therefore added subprocess-based integration tests that execute Alembic commands against temporary SQLite databases.
+
+The initial migration revision is 99e8cd4b233d.
+
+I also created a schema verification script that compares the migrated database against SQLAlchemy metadata, including column types, nullability, defaults, keys, constraints, and indexes.
+
+**Verified results at the database foundation milestone:**
+
+- 204 automated backend tests passed.
+- All 15 migration integration tests passed.
+- Zero schema differences were detected.
+- SQLite integrity checks passed.
+- No foreign key violations were detected.
+- Fresh database initialization succeeded.
+- Downgrade and re-upgrade succeeded on an empty test database.
+- Repeated upgrade commands succeeded.
+- The actual application database remained empty after testing.
+
+**Trade-off:** Migration integration tests take longer because they execute separate Python processes. I considered this acceptable because they verify the actual installation mechanism.
+
+Downgrade testing verifies schema recreation on an empty database, not preservation of existing application data.
+
+## 020 — Database Foundation Scope and Future Work
+
+**Decision:** I am treating the database foundation as a completed engineering milestone rather than a completed claims management application.
+
+**Why I chose this approach:** A reliable database is necessary, but the challenge ultimately evaluates whether claims analysts can perform their daily work efficiently.
+
+The next development priorities are:
+
+- Authentication and authorization.
+- CSV normalization, validation, and import processing.
+- Claim version selection and conflict handling.
+- Deadline-based claim prioritization.
+- Claim details and payment history.
+- Activity logging and correction workflows.
+- Status transitions and claim reopening.
+- Recovery analytics.
+- Configurable AI-generated summaries and narratives.
+- Frontend integration and end-to-end verification.
+
+**Known limitations at this milestone:**
+
+- The application database is initialized but contains no imported records.
+- Authentication and authorization are not yet implemented.
+- The existing health endpoint does not yet verify database readiness.
+- Service-level workflow and audit enforcement remain incomplete.
+- SQLite encryption is not configured.
+- Two dependency deprecation warnings remain outstanding.
+- A complete clean-clone installation test remains necessary.
+- Production security, scalability, backup, and recovery requirements have not been validated.
+
+I intend to address these limitations according to the needs of the remaining application features rather than add infrastructure that is not required by the current challenge.
