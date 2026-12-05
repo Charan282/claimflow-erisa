@@ -89,7 +89,10 @@ This makes debugging easier because I know what changes I have recently made and
 
 **Current progress:** The database foundation, database integration tests, financial calculation tests, and migration lifecycle tests have now been implemented. At the completion of the database foundation milestone, all 204 automated backend tests passed.
 
-**What is still pending:** Automated frontend tests, authentication, CSV import workflows, complete business-rule enforcement, and end-to-end application testing will be implemented as the corresponding features are developed.
+**What is still pending:** Automated frontend tests, authentication, CSV import workflows, complete business-rule enforcement, and end-to-end application testing will be implementegit diff -- ../DECISIONS.md
+git add ../DECISIONS.md
+git commit -m "docs: document activity management engineering decisions"
+git push origin maind as the corresponding features are developed.
 
 My approach is to make sure that the existing functionality is stable before introducing new features, rather than adding everything at once and dealing with multiple issues later.
 
@@ -802,3 +805,67 @@ Automated frontend end-to-end coverage remains pending.
 
 Two upstream dependency deprecation warnings remain.
 Neither currently causes a test failure.
+
+## Activity Management and Correction History
+
+### Decision
+
+I implemented activity creation and correction through
+a separate service rather than placing the business
+logic directly inside the API routes.
+
+I chose append-only correction records so that the
+original activity is never overwritten.
+
+### Reasoning
+
+Analysts may enter incorrect information while recording
+payer communications. I wanted them to correct mistakes
+without losing the original information or historical
+context.
+
+Each correction records the previous values, corrected
+values, reason, analyst identity and timestamp.
+
+### Concurrency and security
+
+I introduced an expected correction ID to reject
+corrections submitted against outdated activity history.
+
+The backend obtains analyst identity from the authenticated
+session. Both write endpoints require a trusted origin.
+
+For SQLite, I used an immediate write transaction to
+serialize competing writes.
+
+### Audit and financial integrity
+
+Activity changes and their corresponding audit records
+are saved in the same database transaction.
+
+If either operation fails, the transaction is rolled back.
+
+Activity notes and corrections do not modify recovered
+or outstanding amounts. Financial calculations remain
+based on validated payment records.
+
+### Testing
+
+I added 32 service regression tests and 30 API integration
+tests after completing 12 initial verification scenarios.
+
+The complete backend regression suite passed all 815
+tests in 44.48 seconds after route import consolidation.
+
+Alembic reported no new upgrade operations. Compilation
+and Git whitespace checks also passed.
+
+Two existing dependency deprecation warnings remain.
+
+### Trade-offs
+
+Append-only corrections require additional storage and
+history retrieval logic, but provide better traceability.
+
+Frontend integration and dedicated concurrent-request
+testing remain separate development tasks.
