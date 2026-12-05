@@ -426,3 +426,41 @@ Deadline classifications change as the calendar advances.
 
 The backend test suite contains 703 passing tests at this
 development milestone.
+
+## Claim Detail Workspace
+
+Analysts can open claims directly from the prioritized
+work queue or search the complete inventory using
+the All Claims workspace.
+
+The claim detail workspace includes:
+
+- Hospital, payer and claim information.
+- Denial information and appeal deadline validation.
+- Expected, recovered and outstanding amounts.
+- Financial and data-quality warnings.
+- Paginated payment history.
+- Activity history with preserved corrections.
+- Historical source claim versions.
+
+Closed and fully recovered claims remain accessible
+through All Claims.
+
+### Claim Detail API
+
+All endpoints require an authenticated analyst.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/claims | Search the complete claim inventory |
+| GET | /api/claims/{claim_id} | Retrieve claim details |
+| GET | /api/claims/{claim_id}/payments | Payment history |
+| GET | /api/claims/{claim_id}/activities | Activity history |
+| GET | /api/claims/{claim_id}/versions | Source version history |
+
+Claim inventory supports search, status filtering and
+pagination. Historical endpoints support offset and
+limit parameters.
+
+The backend regression suite contains 753 passing tests
+at this development milestone.

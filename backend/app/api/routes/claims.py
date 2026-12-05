@@ -66,3 +66,151 @@ def claims_queue(
     )
 
     return QueueResponse.model_validate(result)
+
+
+# Claim details and historical records
+
+from fastapi import HTTPException, Path
+
+from app.schemas.claim_detail import (
+    ActivityResponse,
+    ClaimDetailResponse,
+    ClaimLookupItem,
+    ClaimVersionResponse,
+    PaginatedResponse,
+    PaymentResponse,
+)
+from app.services.claim_detail import (
+    ClaimNotFoundError,
+    get_claim_activities,
+    get_claim_detail,
+    get_claim_payments,
+    get_claim_versions,
+    lookup_claims,
+)
+
+
+ClaimID = Annotated[int, Path(gt=0)]
+PageOffset = Annotated[int, Query(ge=0)]
+PageLimit = Annotated[int, Query(ge=1, le=100)]
+
+
+@router.get(
+    "",
+    response_model=PaginatedResponse[ClaimLookupItem],
+)
+def all_claims(
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+    search: Annotated[
+        str | None,
+        Query(max_length=200),
+    ] = None,
+    status: ClaimStatus | None = None,
+    offset: PageOffset = 0,
+    limit: PageLimit = 25,
+):
+    return lookup_claims(
+        db,
+        search=search,
+        status=status.value if status else None,
+        offset=offset,
+        limit=limit,
+    )
+
+
+@router.get(
+    "/{claim_id}",
+    response_model=ClaimDetailResponse,
+)
+def claim_detail(
+    claim_id: ClaimID,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+):
+    try:
+        return get_claim_detail(db, claim_id)
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
+        ) from None
+
+
+@router.get(
+    "/{claim_id}/payments",
+    response_model=PaginatedResponse[PaymentResponse],
+)
+def claim_payments(
+    claim_id: ClaimID,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+    offset: PageOffset = 0,
+    limit: PageLimit = 25,
+):
+    try:
+        return get_claim_payments(
+            db,
+            claim_id,
+            offset=offset,
+            limit=limit,
+        )
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
+        ) from None
+
+
+@router.get(
+    "/{claim_id}/activities",
+    response_model=PaginatedResponse[ActivityResponse],
+)
+def claim_activities(
+    claim_id: ClaimID,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+    offset: PageOffset = 0,
+    limit: PageLimit = 25,
+):
+    try:
+        return get_claim_activities(
+            db,
+            claim_id,
+            offset=offset,
+            limit=limit,
+        )
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
+        ) from None
+
+
+@router.get(
+    "/{claim_id}/versions",
+    response_model=PaginatedResponse[ClaimVersionResponse],
+)
+def claim_versions(
+    claim_id: ClaimID,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+    offset: PageOffset = 0,
+    limit: PageLimit = 25,
+):
+    try:
+        return get_claim_versions(
+            db,
+            claim_id,
+            offset=offset,
+            limit=limit,
+        )
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
+        ) from None

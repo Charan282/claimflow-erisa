@@ -6,6 +6,8 @@ import type {
 
 import ClaimsQueue from './ClaimsQueue'
 import ImportsPage from './ImportsPage'
+import AllClaims from './AllClaims'
+import ClaimDetail from './ClaimDetail'
 
 import './Workspace.css'
 
@@ -14,7 +16,7 @@ interface WorkspaceProps {
   onSignOut: () => Promise<void>
 }
 
-type WorkspacePage = 'queue' | 'imports'
+type WorkspacePage = 'queue' | 'claims' | 'imports'
 
 export default function Workspace({
   session,
@@ -22,6 +24,14 @@ export default function Workspace({
 }: WorkspaceProps) {
   const [page, setPage] =
     useState<WorkspacePage>('queue')
+
+  const [selectedClaimId, setSelectedClaimId] =
+    useState<number | null>(null)
+
+  function navigate(nextPage: WorkspacePage) {
+    setSelectedClaimId(null)
+    setPage(nextPage)
+  }
 
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
@@ -83,9 +93,19 @@ export default function Workspace({
             aria-current={
               page === 'queue' ? 'page' : undefined
             }
-            onClick={() => setPage('queue')}
+            onClick={() => navigate('queue')}
           >
             Work queue
+          </button>
+
+          <button
+            className={page === 'claims' ? 'active' : ''}
+            aria-current={
+              page === 'claims' ? 'page' : undefined
+            }
+            onClick={() => navigate('claims')}
+          >
+            All claims
           </button>
 
           <button
@@ -93,7 +113,7 @@ export default function Workspace({
             aria-current={
               page === 'imports' ? 'page' : undefined
             }
-            onClick={() => setPage('imports')}
+            onClick={() => navigate('imports')}
           >
             Data imports
           </button>
@@ -107,9 +127,31 @@ export default function Workspace({
           </div>
         )}
 
-        {page === 'queue'
-          ? <ClaimsQueue />
-          : <ImportsPage />}
+        {page === 'queue' && (
+          <div hidden={selectedClaimId !== null}>
+            <ClaimsQueue
+              onOpenClaim={setSelectedClaimId}
+            />
+          </div>
+        )}
+
+        {page === 'claims' && (
+          <div hidden={selectedClaimId !== null}>
+            <AllClaims
+              onOpenClaim={setSelectedClaimId}
+            />
+          </div>
+        )}
+
+        {page === 'imports' && <ImportsPage />}
+
+        {selectedClaimId !== null && (
+          <ClaimDetail
+            key={selectedClaimId}
+            claimId={selectedClaimId}
+            onBack={() => setSelectedClaimId(null)}
+          />
+        )}
       </main>
 
       <footer className="cf-footer">

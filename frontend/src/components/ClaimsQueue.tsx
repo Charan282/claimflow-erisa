@@ -61,7 +61,13 @@ const WARNING_LABELS: Record<string, string> = {
   PAID_STATUS_DISCREPANCY: 'Paid status discrepancy',
 }
 
-export default function ClaimsQueue() {
+interface ClaimsQueueProps {
+  onOpenClaim: (claimId: number) => void
+}
+
+export default function ClaimsQueue({
+  onOpenClaim,
+}: ClaimsQueueProps) {
   const [data, setData] =
     useState<QueueResponse | null>(null)
 
@@ -385,7 +391,14 @@ export default function ClaimsQueue() {
                     <td>{data.offset + index + 1}</td>
 
                     <td>
-                      <strong>{claim.claim_number}</strong>
+                      <button
+                        className="claim-link"
+                        onClick={() =>
+                          onOpenClaim(claim.claim_id)
+                        }
+                      >
+                        {claim.claim_number}
+                      </button>
 
                       <small>{claim.hospital_name}</small>
 

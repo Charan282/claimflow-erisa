@@ -711,3 +711,94 @@ URL-based routing.
 
 Frontend browser acceptance checks are manual.
 Automated browser coverage remains a future improvement.
+
+## Claim Detail Workspace and Historical Records
+
+### Design decisions
+
+I implemented a separate claim lookup and detail workspace
+so analysts can investigate any claim, including claims
+that are no longer eligible for the daily work queue.
+
+The priority queue is intended for actionable work,
+whereas All Claims provides access to the complete
+claim inventory.
+
+I use the internal claim identifier for detail endpoints
+because the same external claim number can exist across
+different hospital accounts.
+
+### Financial integrity
+
+Claim financial summaries are calculated from recorded
+payments rather than workflow status or payer statements.
+
+Outstanding balances are floored at zero, while
+overpayments are reported separately.
+
+Claims marked Paid with outstanding balances remain
+visible with a financial discrepancy warning.
+
+### Historical integrity
+
+Payment records, activities, activity corrections and
+source claim versions are exposed through separate
+paginated endpoints.
+
+Original activity records remain unchanged when
+corrections exist. Source versions are ordered by their
+source timestamps, and the current version is identified
+explicitly.
+
+### Deadline validation
+
+Missing denial receipt dates and inconsistent denial
+dates require analyst verification rather than producing
+potentially misleading appeal deadlines.
+
+### Privacy and performance
+
+All claim endpoints require an authenticated analyst.
+
+Claim inventory responses exclude unnecessary patient
+references and detailed denial information.
+
+Historical records are retrieved on demand using
+database-level pagination.
+
+Activity corrections are retrieved in batches for the
+requested activity page rather than through individual
+queries for every activity.
+
+### Frontend usability
+
+The analyst workspace supports navigation between the
+priority queue, all claims, imports and claim details.
+
+List state is preserved when navigating into and out of
+claim details.
+
+The detail workspace separates financial information,
+payments, activities and source versions.
+
+### Verification
+
+- 50 additional claim detail integration tests passed.
+- Full backend regression suite: 753 passing tests.
+- Frontend production build and lint passed.
+- Dependency integrity check passed.
+- Alembic detected no schema differences.
+
+### Current limitations
+
+Activity creation and correction write operations are
+implemented in the subsequent development milestone.
+
+Claim lifecycle changes and reopening are not yet
+available through the analyst workspace.
+
+Frontend browser acceptance has been performed manually.
+Automated frontend end-to-end coverage remains pending.
+
+Two upstream dependency deprecation warnings remain.
+Neither currently causes a test failure.

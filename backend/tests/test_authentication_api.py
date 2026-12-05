@@ -1253,3 +1253,638 @@ def test_queue_response_is_not_cached(populated_queue):
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
+
+
+# Claim detail integration tests
+
+CLAIMS_URL = "/api/claims"
+
+
+@pytest.fixture
+def populated_claim_details(api_environment):
+    from datetime import date
+    from app.models import (
+        Account,
+        Claim,
+        Payment,
+        Activity,
+        ClaimVersion,
+        ActivityCorrection,
+        ImportRun,
+    )
+
+    client, factory, analyst_id = api_environment
+    now = utc_now()
+    today = date.today()
+
+    with factory.begin() as db:
+        for account_id, hospital in [
+            ("DETAIL-H001", "North Hospital"),
+            ("DETAIL-H002", "South Hospital"),
+        ]:
+            db.add(Account(
+                account_id=account_id,
+                hospital_name=hospital,
+                city="Plano",
+                state="TX",
+            ))
+
+        db.flush()
+
+        run = ImportRun(
+            dataset_type="claims",
+            filename="synthetic.csv",
+            file_hash="a" * 64,
+            imported_by=analyst_id,
+        )
+
+        db.add(run)
+        db.flush()
+
+        def create_claim(
+            account_id,
+            number,
+            status,
+            expected,
+            receipt,
+            payer="Example Payer",
+        ):
+            claim = Claim(
+                account_id=account_id,
+                claim_number=number,
+                patient_ref="SYNTHETIC-DETAIL-PATIENT",
+                payer_name=payer,
+                date_of_service=today - timedelta(days=300),
+                billed_amount_cents=expected + 50000,
+                expected_amount_cents=expected,
+                denial_date=today - timedelta(days=200),
+                denial_received_date=receipt,
+                denial_reason="Synthetic denial",
+                source_status=status,
+                status=status,
+                source_created_at=now,
+            )
+
+            db.add(claim)
+            db.flush()
+            return claim
+
+        primary = create_claim(
+            "DETAIL-H001",
+            "000123",
+            "Appealed",
+            100000,
+            today - timedelta(days=175),
+        )
+
+        secondary = create_claim(
+            "DETAIL-H002",
+            "000123",
+            "Denied - Final",
+            200000,
+            today - timedelta(days=150),
+        )
+
+        discrepancy = create_claim(
+            "DETAIL-H001",
+            "000124",
+            "Paid",
+            300000,
+            None,
+            payer=None,
+        )
+
+        inconsistent = create_claim(
+            "DETAIL-H001",
+            "000125",
+            "New",
+            50000,
+            today - timedelta(days=210),
+        )
+
+        overpaid = create_claim(
+            "DETAIL-H001",
+            "000126",
+            "Paid",
+            10000,
+            today - timedelta(days=150),
+        )
+
+        for claim, amount, reference, days in [
+            (primary, 20000, "PAY-001", 10),
+            (primary, 15000, "PAY-002", 5),
+            (secondary, 5000, "PAY-003", 2),
+            (overpaid, 15000, "PAY-004", 1),
+        ]:
+            db.add(Payment(
+                claim_id=claim.id,
+                payment_date=today - timedelta(days=days),
+                amount_cents=amount,
+                reference=reference,
+                import_run_id=run.id,
+            ))
+
+        activity = Activity(
+            claim_id=primary.id,
+            activity_date=today,
+            activity_type="Call",
+            author_name="Test Analyst",
+            user_id=analyst_id,
+            note="Payer promised payment.",
+        )
+
+        db.add(activity)
+
+        db.add(Activity(
+            claim_id=secondary.id,
+            activity_date=today,
+            activity_type="Note",
+            author_name="Test Analyst",
+            user_id=analyst_id,
+            note="Separate claim activity.",
+        ))
+
+        db.flush()
+
+        db.add(ActivityCorrection(
+            activity_id=activity.id,
+            previous_values={
+                "note": "Payer promised payment.",
+            },
+            corrected_values={
+                "note": "Payment remains unconfirmed.",
+            },
+            reason="Clarified payer statement",
+            corrected_by=analyst_id,
+        ))
+
+        db.add_all([
+            ClaimVersion(
+                claim_id=primary.id,
+                source_created_at=now - timedelta(days=1),
+                snapshot={"status": "New"},
+                content_hash="b" * 64,
+                import_run_id=run.id,
+            ),
+            ClaimVersion(
+                claim_id=primary.id,
+                source_created_at=now,
+                snapshot={"status": "Appealed"},
+                content_hash="c" * 64,
+                import_run_id=run.id,
+            ),
+            ClaimVersion(
+                claim_id=secondary.id,
+                source_created_at=now,
+                snapshot={"status": "Denied - Final"},
+                content_hash="d" * 64,
+                import_run_id=run.id,
+            ),
+        ])
+
+        ids = {
+            "primary": primary.id,
+            "secondary": secondary.id,
+            "discrepancy": discrepancy.id,
+            "inconsistent": inconsistent.id,
+            "overpaid": overpaid.id,
+        }
+
+    sign_in(client)
+
+    return client, ids
+
+
+@pytest.mark.parametrize("suffix", [
+    "",
+    "/1",
+    "/1/payments",
+    "/1/activities",
+    "/1/versions",
+])
+def test_claim_detail_requires_authentication(
+    api_environment,
+    suffix,
+):
+    client, _, _ = api_environment
+
+    assert client.get(
+        CLAIMS_URL + suffix
+    ).status_code == 401
+
+
+def test_all_claims_includes_closed_claims(
+    populated_claim_details,
+):
+    client, _ = populated_claim_details
+
+    response = client.get(CLAIMS_URL)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 5
+
+    statuses = {
+        item["status"]
+        for item in response.json()["items"]
+    }
+
+    assert "Denied - Final" in statuses
+    assert "Paid" in statuses
+
+
+def test_claim_lookup_preserves_composite_identity(
+    populated_claim_details,
+):
+    client, _ = populated_claim_details
+
+    response = client.get(
+        CLAIMS_URL,
+        params={"search": "000123"},
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["total"] == 2
+
+    assert {
+        item["account_id"]
+        for item in payload["items"]
+    } == {"DETAIL-H001", "DETAIL-H002"}
+
+    assert len({
+        item["claim_id"]
+        for item in payload["items"]
+    }) == 2
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"search": "north hospital"}, 4),
+        ({"search": "south hospital"}, 1),
+        ({"search": "example payer"}, 4),
+        ({"search": "nonexistent"}, 0),
+        ({"search": "%"}, 0),
+        ({"status": "Denied - Final"}, 1),
+        ({"status": "Paid"}, 2),
+    ],
+)
+def test_claim_lookup_filters(
+    populated_claim_details,
+    params,
+    expected,
+):
+    client, _ = populated_claim_details
+
+    response = client.get(CLAIMS_URL, params=params)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == expected
+
+
+def test_claim_lookup_pagination(
+    populated_claim_details,
+):
+    client, _ = populated_claim_details
+
+    first = client.get(
+        CLAIMS_URL,
+        params={"limit": 2},
+    ).json()
+
+    second = client.get(
+        CLAIMS_URL,
+        params={"limit": 2, "offset": 2},
+    ).json()
+
+    assert first["total"] == second["total"] == 5
+    assert len(first["items"]) == 2
+    assert len(second["items"]) == 2
+
+    assert {
+        item["claim_id"] for item in first["items"]
+    }.isdisjoint({
+        item["claim_id"] for item in second["items"]
+    })
+
+
+def test_claim_lookup_minimizes_patient_data(
+    populated_claim_details,
+):
+    client, _ = populated_claim_details
+
+    response = client.get(CLAIMS_URL)
+
+    assert response.status_code == 200
+    assert "SYNTHETIC-DETAIL-PATIENT" not in response.text
+
+    for item in response.json()["items"]:
+        assert "patient_ref" not in item
+        assert "denial_reason" not in item
+
+
+def test_claim_detail_financial_accuracy(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['primary']}"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+    financial = payload["financial"]
+
+    assert payload["claim_id"] == ids["primary"]
+    assert payload["status"] == "Appealed"
+    assert financial["expected_amount_cents"] == 100000
+    assert financial["recovered_amount_cents"] == 35000
+    assert financial["outstanding_amount_cents"] == 65000
+    assert financial["payment_count"] == 2
+    assert payload["activity_count"] == 1
+    assert payload["version_count"] == 2
+
+    assert payload["appeal_deadline"] is not None
+    assert payload["deadline_requires_review"] is False
+
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_closed_claim_remains_accessible(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['secondary']}"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["is_finally_denied"] is True
+    assert payload["financial"]["recovered_amount_cents"] == 5000
+
+
+def test_paid_status_does_not_create_recovery(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['discrepancy']}"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["financial"]["recovered_amount_cents"] == 0
+    assert payload["financial"]["outstanding_amount_cents"] == 300000
+
+    assert {
+        "MISSING_PAYER",
+        "UNKNOWN_APPEAL_DEADLINE",
+        "PAID_STATUS_DISCREPANCY",
+    }.issubset(payload["warnings"])
+
+    assert payload["appeal_deadline"] is None
+    assert payload["deadline_requires_review"] is True
+
+
+def test_inconsistent_denial_dates_require_review(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['inconsistent']}"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert "INCONSISTENT_DENIAL_DATES" in payload["warnings"]
+    assert payload["appeal_deadline"] is None
+    assert payload["days_remaining"] is None
+    assert payload["deadline_requires_review"] is True
+
+
+def test_claim_detail_overpayment(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['overpaid']}"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["financial"]["recovered_amount_cents"] == 15000
+    assert payload["financial"]["outstanding_amount_cents"] == 0
+    assert payload["financial"]["overpayment_amount_cents"] == 5000
+    assert "OVERPAYMENT" in payload["warnings"]
+
+
+def test_payment_history_isolated_and_ordered(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['primary']}/payments"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["total"] == 2
+
+    assert [
+        item["amount_cents"]
+        for item in payload["items"]
+    ] == [15000, 20000]
+
+
+def test_payment_history_pagination(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    url = f"{CLAIMS_URL}/{ids['primary']}/payments"
+
+    first = client.get(
+        url, params={"limit": 1}
+    ).json()
+
+    second = client.get(
+        url, params={"limit": 1, "offset": 1}
+    ).json()
+
+    assert first["total"] == second["total"] == 2
+    assert len(first["items"]) == len(second["items"]) == 1
+
+    assert first["items"][0]["id"] != second["items"][0]["id"]
+
+
+def test_activity_history_preserves_original(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['primary']}/activities"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["total"] == 1
+
+    activity = payload["items"][0]
+
+    assert activity["note"] == "Payer promised payment."
+    assert len(activity["corrections"]) == 1
+
+    correction = activity["corrections"][0]
+
+    assert correction["previous_values"]["note"] == (
+        "Payer promised payment."
+    )
+
+    assert correction["corrected_values"]["note"] == (
+        "Payment remains unconfirmed."
+    )
+
+    assert "Separate claim activity." not in response.text
+
+
+def test_claim_version_history(
+    populated_claim_details,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['primary']}/versions"
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["total"] == 2
+
+    current, previous = payload["items"]
+
+    assert current["is_current"] is True
+    assert previous["is_current"] is False
+
+    assert current["snapshot"]["status"] == "Appealed"
+    assert previous["snapshot"]["status"] == "New"
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["/payments", "/activities", "/versions"],
+)
+def test_empty_claim_history(
+    populated_claim_details,
+    suffix,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['discrepancy']}{suffix}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+    assert response.json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "/payments", "/activities", "/versions"],
+)
+def test_missing_claim_returns_404(
+    populated_claim_details,
+    suffix,
+):
+    client, _ = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/999999999{suffix}"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Claim not found"
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["/0", "/-1", "/invalid", "/0/payments"],
+)
+def test_invalid_claim_identifier(
+    populated_claim_details,
+    suffix,
+):
+    client, _ = populated_claim_details
+
+    assert client.get(
+        CLAIMS_URL + suffix
+    ).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"status": "invalid"},
+        {"search": "x" * 201},
+    ],
+)
+def test_claim_lookup_invalid_parameters(
+    populated_claim_details,
+    params,
+):
+    client, _ = populated_claim_details
+
+    response = client.get(CLAIMS_URL, params=params)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["/payments", "/activities", "/versions"],
+)
+@pytest.mark.parametrize(
+    "params",
+    [{"limit": 0}, {"limit": 101}, {"offset": -1}],
+)
+def test_claim_history_invalid_pagination(
+    populated_claim_details,
+    suffix,
+    params,
+):
+    client, ids = populated_claim_details
+
+    response = client.get(
+        f"{CLAIMS_URL}/{ids['primary']}{suffix}",
+        params=params,
+    )
+
+    assert response.status_code == 422
