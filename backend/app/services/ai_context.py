@@ -117,6 +117,23 @@ def build_claim_context(
     return {
         "task": "claim_summary",
         "status": claim.status,
+        "verified_claim_facts": {
+            "current_workflow_status": claim.status,
+            "workflow_status_known": True,
+            "has_validated_payments": (
+                claim.financial.payment_count > 0
+            ),
+            "validated_payment_count": (
+                claim.financial.payment_count
+            ),
+            "actual_recovery": dollars(
+                claim.financial.recovered_amount_cents
+            ),
+            "remaining_balance": dollars(
+                claim.financial.outstanding_amount_cents
+            ),
+            "communications_are_payment_evidence": False,
+        },
         "source_status": claim.source_status,
         "finally_denied": claim.is_finally_denied,
         "payer_known": claim.payer_name is not None,
@@ -167,6 +184,60 @@ def build_claim_context(
             "Recent history may be incomplete.",
             "Recommendations require analyst review.",
         ],
+    }
+
+
+
+def monthly_trend_context(monthly_recovery) -> dict:
+    """Calculate verified trends before limiting AI history."""
+
+    months = list(monthly_recovery)
+
+    positive_months = [
+        item for item in months
+        if item.recovered_amount_cents > 0
+    ]
+
+    total_cents = sum(
+        item.recovered_amount_cents for item in months
+    )
+
+    peak = max(
+        positive_months,
+        key=lambda item: item.recovered_amount_cents,
+        default=None,
+    )
+
+    peak_cents = (
+        peak.recovered_amount_cents if peak else 0
+    )
+
+    return {
+        "reporting_month_count": len(months),
+        "months_with_recovery_count": len(positive_months),
+        "months_without_recovery_count": (
+            len(months) - len(positive_months)
+        ),
+        "selected_period_total": dollars(total_cents),
+        "peak_recovery_month": peak.month if peak else None,
+        "peak_month_recovered": dollars(peak_cents),
+        "recovery_outside_peak_month": dollars(
+            total_cents - peak_cents
+        ),
+        "peak_month_share_percentage": (
+            str(
+                (
+                    Decimal(peak_cents)
+                    * Decimal(100)
+                    / Decimal(total_cents)
+                ).quantize(Decimal("0.01"))
+            )
+            if total_cents > 0
+            else None
+        ),
+        "only_one_month_with_recovery": (
+            len(positive_months) == 1
+        ),
     }
 
 
@@ -230,6 +301,9 @@ def build_dashboard_context(
         ),
         "previous_month_recovered": dollars(
             dashboard.previous_month_recovered_amount_cents
+        ),
+        "verified_monthly_trends": monthly_trend_context(
+            dashboard.monthly_recovery
         ),
         "monthly_recovery": [
             {

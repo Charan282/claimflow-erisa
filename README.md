@@ -317,7 +317,7 @@ From the backend directory with the virtual environment active:
     python -m pip check
     python -m alembic check
 
-Latest verified baseline: 963 passing backend tests,
+Latest verified baseline: 970 passing backend tests,
 zero failures and two dependency deprecation warnings.
 
 Tests cover authentication, recurring imports, financial
@@ -326,6 +326,20 @@ activity corrections, lifecycle transitions, recovery
 analytics, AI endpoint behavior and database readiness.
 
 AI endpoint tests use mocked provider responses.
+Seven additional regression tests verify deterministic
+monthly recovery trend calculations.
+
+Live local-model verification was also completed using
+Ollama and Llama 3.1 for both claim summaries and
+recovery dashboard narratives.
+
+Manual browser acceptance covered activity creation,
+activity correction, final denial, queue exclusion,
+claim reopening with a recorded reason, and preservation
+of workflow history.
+
+The sample datasets reconcile to $106,663.24 in validated
+recovery, with a $0.00 reconciliation difference.
 
 Independent sample verification:
 
@@ -376,7 +390,12 @@ not a certified production healthcare system.
 - Additional structured logging, metrics and tracing.
 - Automated browser end-to-end tests.
 - Stronger AI output validation and privacy controls.
-- Live model verification remains pending at this baseline.
+- Live model verification covers representative scenarios,
+  not every possible model response.
+- AI recommendations may omit relevant follow-up actions
+  or contain unsupported qualitative judgments.
+- Browser print layouts may clip wide charts and tables
+  or wrap large financial values.
 - Production healthcare deployment requires additional
   encryption, monitoring, privacy and security assessment.
 

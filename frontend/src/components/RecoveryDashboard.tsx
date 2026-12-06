@@ -273,7 +273,7 @@ export default function RecoveryDashboard() {
         onSubmit={applyFilters}
       >
         <label>
-          Payment period start
+          Payment period start (optional)
           <input
             type="date"
             value={draft.start_date}
@@ -286,7 +286,7 @@ export default function RecoveryDashboard() {
         </label>
 
         <label>
-          Payment period end
+          Payment period end (optional)
           <input
             type="date"
             value={draft.end_date}
@@ -354,6 +354,13 @@ export default function RecoveryDashboard() {
         </div>
       </form>
 
+      <p className="analytics-filter-help">
+        Select Apply filters to update the report.
+        Blank dates use the server's default reporting period.
+        Financial results and AI analysis use the applied
+        filters shown below. Reporting dates follow UTC.
+      </p>
+
       {resource.loading ? (
         <section className="analytics-panel" role="status">
           Loading recovery analytics…
@@ -372,10 +379,10 @@ export default function RecoveryDashboard() {
         <>
           <div className="analytics-context">
             <span>
-              Reporting date: {formatDate(data.as_of)}
+              Reporting date (UTC): {formatDate(data.as_of)}
             </span>
             <span>
-              Payment period: {formatDate(data.filters.start_date)}
+              Applied payment period: {formatDate(data.filters.start_date)}
               {' – '}
               {formatDate(data.filters.end_date)}
             </span>

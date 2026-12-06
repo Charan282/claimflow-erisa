@@ -8,6 +8,67 @@ interface AIPanelProps {
   generate: (signal: AbortSignal) => Promise<AIResponse>
 }
 
+
+function renderInline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map(
+    (part, index) =>
+      part.startsWith('**') && part.endsWith('**')
+        ? <strong key={index}>{part.slice(2, -2)}</strong>
+        : part,
+  )
+}
+
+function FormattedAIContent({
+  content,
+}: {
+  content: string
+}) {
+  return (
+    <div className="ai-formatted-content">
+      {content.split(/\r?\n/).map((raw, index) => {
+        const line = raw.trim()
+
+        if (!line) return null
+
+        const heading = line.match(
+          /^#{1,6}\s+(.+)$/,
+        )
+
+        const boldHeading = line.match(
+          /^\*\*(.+?)\*\*:?\s*$/,
+        )
+
+        if (heading || boldHeading) {
+          return (
+            <h3 key={index}>
+              {renderInline(
+                (heading || boldHeading)![1],
+              )}
+            </h3>
+          )
+        }
+
+        const bullet = line.match(/^[-*•]\s+(.+)$/)
+
+        if (bullet) {
+          return (
+            <div className="ai-bullet" key={index}>
+              <span aria-hidden="true">•</span>
+              <span>{renderInline(bullet[1])}</span>
+            </div>
+          )
+        }
+
+        return (
+          <p key={index}>
+            {renderInline(line)}
+          </p>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function AIPanel({
   title,
   description,
@@ -128,7 +189,9 @@ export default function AIPanel({
           </div>
 
           <div className="ai-result-content">
-            {result.content}
+            <FormattedAIContent
+              content={result.content}
+            />
           </div>
 
           <p className="ai-disclaimer">

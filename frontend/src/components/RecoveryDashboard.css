@@ -273,3 +273,19 @@
     font-size: 23px;
   }
 }
+
+
+/* Reporting period and filter guidance */
+
+.analytics-filter-help {
+  margin: 8px 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #64748b;
+}
+
+@media print {
+  .analytics-filter-help {
+    display: none;
+  }
+}

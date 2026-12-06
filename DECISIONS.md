@@ -958,7 +958,9 @@ replace deterministic financial calculations or workflow rules.
 - Free-text communication notes and denial reasons excluded
   from non-loopback provider requests.
 - Sanitized provider errors.
-- Plain-text React rendering of generated content.
+- Safe React rendering of generated content with basic
+  headings, bold text, paragraphs and bullet points.
+- No raw HTML injection or additional rendering dependency.
 - No persistent storage of generated AI responses.
 - No AI-driven changes to claims, payments or workflow status.
 
@@ -980,8 +982,9 @@ Generated recommendations require analyst verification.
 
 ### Limitations and future improvements
 
-- Live local-model verification remains pending until the
-  model download completes.
+- Live local-model verification was subsequently completed
+  using Ollama and Llama 3.1. See the final verification
+  section below.
 - Mocked provider tests do not establish model factual accuracy.
 - Prompt instructions reduce but cannot eliminate hallucinations
   or prompt-injection risks.
@@ -1024,3 +1027,105 @@ claims first while preserving the financial summary.
 
 No database schema changes or additional dependencies
 were required.
+
+---
+
+## Final AI Grounding and Application Verification
+
+### Findings
+
+Live local-model testing identified several limitations:
+
+- The dashboard narrative incorrectly described November
+  as the only month with recorded recovery.
+- Claim summaries could misinterpret known workflow status
+  or confuse existing validated payments with unconfirmed
+  additional payments.
+- Generated Markdown symbols reduced readability.
+- UTC reporting dates and unapplied date inputs could
+  cause reporting-period ambiguity.
+
+### Decisions and implementation
+
+- Calculate monthly recovery trend facts deterministically
+  before truncating the monthly history sent to the model.
+- Supply the number of months with recorded recovery,
+  peak recovery month, peak contribution and recovery
+  outside the peak month.
+- Supply explicit verified claim status and payment facts.
+- Strengthen prompts to distinguish financial evidence
+  from communication statements and recommendations.
+- Render basic AI formatting safely using React elements
+  without injecting raw HTML.
+- Explicitly label UTC reporting dates and applied payment
+  periods.
+- Preserve separate draft and applied dashboard filters.
+- Retain deterministic application calculations as the
+  authoritative source of financial and deadline information.
+
+### Final verification
+
+- Full backend regression suite: 970 passed, zero failures.
+- Seven new deterministic AI trend regression tests passed.
+- Two existing dependency deprecation warnings remain.
+- Python dependency integrity check passed.
+- Alembic schema consistency check passed.
+- Frontend production build and ESLint passed.
+- Backend health and database readiness checks passed.
+- Fresh repository installation was verified before the
+  final refinement changes.
+- Initial and recurring sample import verification passed.
+- Live Ollama/Llama 3.1 claim summary and dashboard
+  narrative generation were verified in the browser.
+- Manual activity creation and correction checks passed.
+- Manual final-denial, queue exclusion, reopening and
+  workflow history checks passed.
+
+### Sample financial reconciliation
+
+| Item | Amount |
+|---|---:|
+| Raw payment records | $111,843.79 |
+| Duplicate payment excluded | $2,780.55 |
+| Unmatched payments excluded | $2,400.00 |
+| Validated recovery | $106,663.24 |
+| Reconciliation difference | $0.00 |
+
+### Live AI verification
+
+The revised dashboard narrative correctly identified:
+
+- October 2026 recovery: $5,704.50.
+- November 2026 recovery: $100,958.74.
+- Two months with recorded recovery.
+- November contribution: 94.65 percent.
+
+The revised claim narrative correctly identified the
+Appealed workflow status, existing validated payment,
+remaining outstanding balance and appeal deadline.
+
+### Remaining limitations
+
+Deterministic context improves factual grounding but
+does not guarantee accurate model-generated responses.
+
+The model can still produce generic recommendations,
+unsupported qualitative judgments or omit important
+follow-up considerations.
+
+The lightweight formatter supports basic formatting,
+not the complete Markdown specification.
+
+Browser acceptance was performed manually. Automated
+browser end-to-end coverage remains future work.
+
+Print layouts may clip horizontally scrollable content,
+wrap large financial values or display date inputs
+differently from the applied reporting period.
+
+SQLite, process-local coordination, privacy controls and
+observability require additional hardening before a
+production healthcare deployment.
+
+No new database migrations or application dependencies
+were required for these final refinements.
