@@ -8,6 +8,7 @@ import ClaimsQueue from './ClaimsQueue'
 import ImportsPage from './ImportsPage'
 import AllClaims from './AllClaims'
 import ClaimDetail from './ClaimDetail'
+import RecoveryDashboard from './RecoveryDashboard'
 
 import './Workspace.css'
 
@@ -16,7 +17,7 @@ interface WorkspaceProps {
   onSignOut: () => Promise<void>
 }
 
-type WorkspacePage = 'queue' | 'claims' | 'imports'
+type WorkspacePage = 'queue' | 'claims' | 'imports' | 'dashboard'
 
 export default function Workspace({
   session,
@@ -120,6 +121,16 @@ export default function Workspace({
           >
             Data imports
           </button>
+
+          <button
+            className={page === 'dashboard' ? 'active' : ''}
+            aria-current={
+              page === 'dashboard' ? 'page' : undefined
+            }
+            onClick={() => navigate('dashboard')}
+          >
+            Recovery dashboard
+          </button>
         </div>
       </nav>
 
@@ -149,6 +160,8 @@ export default function Workspace({
         )}
 
         {page === 'imports' && <ImportsPage />}
+
+        {page === 'dashboard' && <RecoveryDashboard />}
 
         {selectedClaimId !== null && (
           <ClaimDetail

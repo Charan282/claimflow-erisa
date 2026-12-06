@@ -901,3 +901,34 @@ testing remain separate development tasks.
 - Activity ordering follows original activity dates.
 - Two upstream dependency deprecation warnings remain.
 - Final browser acceptance and automated frontend testing remain pending.
+
+## Recovery Analytics Dashboard
+
+### Implementation
+- Added authenticated recovery analytics endpoint.
+- Aggregated payments before joining claim records.
+- Reused claim-level financial calculations.
+- Separated lifetime balances from payment-period metrics.
+- Added current and previous calendar-month recovery.
+- Added monthly recovery trends with zero-filled months.
+- Added hospital and payer recovery breakdowns.
+- Combined payer capitalization variants for reporting.
+- Preserved original imported payer values and snapshots.
+- Retained unknown payers as a separate reporting group.
+- Added responsive React analytics and reporting filters.
+
+### Financial Guarantees
+- Only validated payment records contribute to recovery.
+- Multiple payments do not duplicate expected claim amounts.
+- Overpayments cannot offset another claim's outstanding balance.
+- Date filters do not modify lifetime financial balances.
+- Closed claims remain included in lifetime analytics.
+
+### Known Limitations
+- Monthly aggregation targets SQLite.
+- Claim-level grouping currently occurs in Python.
+- Payer aliases beyond ASCII capitalization require review.
+- Analytics use current payer attribution.
+- Multi-query snapshot consistency requires further hardening.
+- Appeal-risk reporting remains available through the work queue.
+- Automated browser testing remains pending.

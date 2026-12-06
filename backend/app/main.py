@@ -60,3 +60,9 @@ app.include_router(imports_router)
 from app.api.routes.claims import router as claims_router
 
 app.include_router(claims_router)
+
+
+# Recovery analytics
+from app.api.routes.dashboard import router as dashboard_router
+
+app.include_router(dashboard_router)
