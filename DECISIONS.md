@@ -994,3 +994,33 @@ Generated recommendations require analyst verification.
 - Cancelling a browser request may not stop backend inference.
 - Production deployments would require distributed limits,
   stronger output validation, monitoring and privacy controls.
+
+---
+
+## Interactive Outstanding Recovery Shortcut
+
+**Finding:** During manual browser acceptance testing,
+the outstanding recovery metric was identified as
+a non-interactive display.
+
+**Decision:** Introduce an alternative server-side
+sorting mode based on descending outstanding balances.
+
+### Implementation
+
+- Preserve deadline-first sorting as the default.
+- Sort the entire eligible inventory before pagination.
+- Preserve financial totals and claim eligibility.
+- Provide visual feedback for the selected sorting mode.
+- Restore default priority through existing deadline
+  shortcuts and the Eligible claims card.
+- Retain deadline warnings in the financial sorting view.
+
+### Verification
+
+Manual browser testing confirmed that selecting
+Outstanding recovery displays the highest outstanding
+claims first while preserving the financial summary.
+
+No database schema changes or additional dependencies
+were required.

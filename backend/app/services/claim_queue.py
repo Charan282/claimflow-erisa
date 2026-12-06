@@ -213,6 +213,7 @@ def get_claim_queue(
     account_id: str | None = None,
     offset: int = 0,
     limit: int = 25,
+    sort_by: str = "priority",
 ) -> QueueResult:
     """Retrieve and prioritize eligible claims."""
 
@@ -224,6 +225,9 @@ def get_claim_queue(
         and deadline_bucket not in DEADLINE_BUCKETS
     ):
         raise ValueError("Invalid deadline bucket")
+
+    if sort_by not in ("priority", "outstanding"):
+        raise ValueError("Invalid queue sorting mode")
 
     as_of = as_of or date.today()
 
@@ -313,7 +317,15 @@ def get_claim_queue(
             if item.account_id == account_id
         ]
 
-    items.sort(key=queue_sort_key)
+    if sort_by == "outstanding":
+        items.sort(
+            key=lambda item: (
+                -item.outstanding_amount_cents,
+                *queue_sort_key(item),
+            )
+        )
+    else:
+        items.sort(key=queue_sort_key)
 
     return QueueResult(
         as_of=as_of,

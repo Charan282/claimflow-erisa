@@ -45,7 +45,10 @@ export interface QueueResponse {
   limit: number
 }
 
+export type QueueSortMode = 'priority' | 'outstanding'
+
 export interface QueueFilters {
+  sort_by?: QueueSortMode
   search?: string
   status?: string
   deadline_bucket?: string

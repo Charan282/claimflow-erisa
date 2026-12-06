@@ -98,6 +98,7 @@ def claims_queue(
         int,
         Query(ge=1, le=100),
     ] = 25,
+    sort_by: Literal["priority", "outstanding"] = "priority",
 ) -> QueueResponse:
 
     result = get_claim_queue(
@@ -108,6 +109,7 @@ def claims_queue(
         account_id=account_id,
         offset=offset,
         limit=limit,
+        sort_by=sort_by,
     )
 
     return QueueResponse.model_validate(result)

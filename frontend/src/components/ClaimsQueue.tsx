@@ -10,6 +10,7 @@ import { getClaimQueue } from '../services/claims'
 import type {
   QueueItem,
   QueueResponse,
+  QueueSortMode,
 } from '../types/claims'
 
 import './ClaimsQueue.css'
@@ -75,6 +76,9 @@ export default function ClaimsQueue({
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [deadline, setDeadline] = useState('')
+  const [sortBy, setSortBy] =
+    useState<QueueSortMode>('priority')
+
   const [offset, setOffset] = useState(0)
   const [refresh, setRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -88,6 +92,7 @@ export default function ClaimsQueue({
         search,
         status,
         deadline_bucket: deadline,
+        sort_by: sortBy,
         offset,
         limit: PAGE_SIZE,
       },
@@ -115,7 +120,7 @@ export default function ClaimsQueue({
       })
 
     return () => controller.abort()
-  }, [search, status, deadline, offset, refresh])
+  }, [search, status, deadline, sortBy, offset, refresh])
 
   function reload() {
     setLoading(true)
@@ -130,6 +135,7 @@ export default function ClaimsQueue({
   }
 
   function selectDeadlineMetric(value: string) {
+    setSortBy('priority')
     setSearchInput('')
     setSearch('')
     setStatus('')
@@ -144,10 +150,21 @@ export default function ClaimsQueue({
   }
 
   function clearFilters() {
+    setSortBy('priority')
     setSearchInput('')
     setSearch('')
     setStatus('')
     setDeadline('')
+    setOffset(0)
+    reload()
+  }
+
+  function selectOutstandingRecovery() {
+    setSearchInput('')
+    setSearch('')
+    setStatus('')
+    setDeadline('')
+    setSortBy('outstanding')
     setOffset(0)
     reload()
   }
@@ -165,8 +182,9 @@ export default function ClaimsQueue({
           <h1>Today's work queue</h1>
 
           <p>
-            Prioritized by appeal deadlines and
-            outstanding recovery.
+            {sortBy === 'priority'
+              ? 'Prioritized by appeal deadlines and outstanding recovery.'
+              : 'Sorted by highest outstanding balance. Review appeal deadlines before taking action.'}
           </p>
         </div>
 
@@ -183,6 +201,7 @@ export default function ClaimsQueue({
         <div className="queue-metrics">
           <button
             className="queue-metric"
+            type="button"
             onClick={clearFilters}
           >
             <span>Eligible claims</span>
@@ -190,13 +209,20 @@ export default function ClaimsQueue({
             <small>All eligible claims</small>
           </button>
 
-          <div className="queue-metric">
+          <button
+            type="button"
+            className={`queue-metric ${
+              sortBy === 'outstanding' ? 'queue-metric-active' : ''
+            }`}
+            aria-pressed={sortBy === 'outstanding'}
+            onClick={selectOutstandingRecovery}
+          >
             <span>Outstanding recovery</span>
             <strong className="queue-money">
               {money(summary.outstanding_amount_cents)}
             </strong>
-            <small>Eligible claims only</small>
-          </div>
+            <small>View highest balances →</small>
+          </button>
 
           <button
             className="queue-metric"
@@ -255,6 +281,7 @@ export default function ClaimsQueue({
               onClick={() => {
                 setSearchInput('')
                 setSearch('')
+                setSortBy('priority')
                 setStatus('Paid')
                 setDeadline('')
                 setOffset(0)
@@ -339,7 +366,11 @@ export default function ClaimsQueue({
         </form>
 
         <div className="queue-table-heading">
-          <h2>Prioritized claims</h2>
+          <h2>
+            {sortBy === 'priority'
+              ? 'Prioritized claims'
+              : 'Claims by outstanding recovery'}
+          </h2>
 
           {data && !loading && !error && (
             <span>
@@ -380,7 +411,16 @@ export default function ClaimsQueue({
                   <th>Appeal deadline</th>
                   <th>Expected</th>
                   <th>Recovered</th>
-                  <th>Outstanding</th>
+                  <th
+                    aria-sort={
+                      sortBy === 'outstanding'
+                        ? 'descending'
+                        : 'none'
+                    }
+                  >
+                    Outstanding
+                    {sortBy === 'outstanding' ? ' ↓' : ''}
+                  </th>
                   <th>Follow-up</th>
                 </tr>
               </thead>

@@ -9,6 +9,8 @@ export async function getClaimQueue(
 ): Promise<QueueResponse> {
   const params = new URLSearchParams()
 
+  params.set('sort_by', filters.sort_by ?? 'priority')
+
   params.set('offset', String(filters.offset))
   params.set('limit', String(filters.limit))
 
