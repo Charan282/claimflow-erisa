@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from threading import Lock
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.enums import DatasetType
@@ -135,6 +135,11 @@ def _execute_import(
         )
 
         with db.begin():
+            # Coordinate import writes with analyst lifecycle
+            # writes before reading mutable claim state.
+            if db.get_bind().dialect.name == "sqlite":
+                db.execute(text("BEGIN IMMEDIATE"))
+
             run = db.get(ImportRun, run_id)
 
             counts = process_rows(

@@ -866,3 +866,38 @@ history retrieval logic, but provide better traceability.
 
 Frontend integration and dedicated concurrent-request
 testing remain separate development tasks.
+
+## Claim Lifecycle and Analyst Workspace
+
+### Implementation
+- Added authenticated claim status transitions.
+- Added final denial and reopening with mandatory reopening reasons.
+- Preserved analyst-controlled workflow across recurring imports.
+- Added optimistic concurrency checks using workflow status and revision timestamp.
+- Serialized SQLite import and lifecycle write transactions.
+- Added attributed lifecycle audit history.
+- Integrated React activity creation and append-only corrections.
+- Displayed effective activity values while preserving original records.
+- Added final denial confirmation and workflow management controls.
+- Refreshed claim inventory after successful mutations.
+
+### Business Guarantees
+- Workflow status does not determine actual financial recovery.
+- Final denial removes claims from the actionable queue.
+- Closed claims remain accessible through the claim inventory.
+- Reopening preserves historical records.
+- Payer statements do not create payment records.
+
+### Verification
+- 919 backend tests passed.
+- Both concurrent import and lifecycle execution orders passed.
+- TypeScript compilation and production build passed.
+- ESLint validation passed.
+- Alembic reported no pending schema changes.
+
+### Known Limitations
+- SQLite serializes write transactions, limiting write concurrency.
+- Inventory filters reset after successful mutations.
+- Activity ordering follows original activity dates.
+- Two upstream dependency deprecation warnings remain.
+- Final browser acceptance and automated frontend testing remain pending.

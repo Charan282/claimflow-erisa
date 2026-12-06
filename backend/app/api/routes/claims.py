@@ -41,6 +41,21 @@ from app.services.activity_management import (
     correct_activity,
 )
 
+from app.schemas.claim_lifecycle import (
+    ChangeClaimStatusRequest,
+    ClaimLifecycleResponse,
+    ClaimStatusHistoryResponse,
+    ReopenClaimRequest,
+)
+from app.services.claim_lifecycle import (
+    LifecycleConflictError,
+    LifecyclePermissionError,
+    LifecycleTransitionError,
+    change_claim_status,
+    get_claim_status_history,
+    reopen_claim,
+)
+
 
 router = APIRouter(
     prefix="/api/claims",
@@ -331,4 +346,142 @@ def correct_claim_activity(
         raise HTTPException(
             status_code=403,
             detail="Active analyst required",
+        ) from None
+
+@router.patch(
+    "/{claim_id}/status",
+    response_model=ClaimLifecycleResponse,
+    dependencies=[Depends(require_trusted_origin)],
+)
+def update_claim_lifecycle_status(
+    claim_id: ClaimID,
+    payload: ChangeClaimStatusRequest,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimLifecycleResponse:
+    """Apply an authenticated claim status transition."""
+
+    analyst_id = session.analyst.id
+
+    # Release the authentication read transaction
+    # before starting the lifecycle write transaction.
+    db.rollback()
+
+    try:
+        return change_claim_status(
+            db,
+            claim_id=claim_id,
+            analyst_id=analyst_id,
+            payload=payload,
+        )
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
+        ) from None
+
+    except LifecyclePermissionError:
+        raise HTTPException(
+            status_code=403,
+            detail="Active analyst required",
+        ) from None
+
+    except LifecycleConflictError:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Claim workflow changed. "
+                "Refresh before updating."
+            ),
+        ) from None
+
+    except LifecycleTransitionError:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Requested status transition "
+                "is not permitted"
+            ),
+        ) from None
+
+
+@router.post(
+    "/{claim_id}/reopen",
+    response_model=ClaimLifecycleResponse,
+    dependencies=[Depends(require_trusted_origin)],
+)
+def reopen_claim_lifecycle(
+    claim_id: ClaimID,
+    payload: ReopenClaimRequest,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimLifecycleResponse:
+    """Reopen a closed claim with an attributed reason."""
+
+    analyst_id = session.analyst.id
+
+    db.rollback()
+
+    try:
+        return reopen_claim(
+            db,
+            claim_id=claim_id,
+            analyst_id=analyst_id,
+            payload=payload,
+        )
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
+        ) from None
+
+    except LifecyclePermissionError:
+        raise HTTPException(
+            status_code=403,
+            detail="Active analyst required",
+        ) from None
+
+    except LifecycleConflictError:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Claim workflow changed. "
+                "Refresh before updating."
+            ),
+        ) from None
+
+    except LifecycleTransitionError:
+        raise HTTPException(
+            status_code=422,
+            detail="Only closed claims can be reopened",
+        ) from None
+
+
+@router.get(
+    "/{claim_id}/status-history",
+    response_model=ClaimStatusHistoryResponse,
+)
+def read_claim_status_history(
+    claim_id: ClaimID,
+    session: CurrentSession,
+    db: Annotated[Session, Depends(get_db)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> ClaimStatusHistoryResponse:
+    """Retrieve authenticated claim lifecycle history."""
+
+    try:
+        return get_claim_status_history(
+            db,
+            claim_id=claim_id,
+            offset=offset,
+            limit=limit,
+        )
+
+    except ClaimNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Claim not found",
         ) from None

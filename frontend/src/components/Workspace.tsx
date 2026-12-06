@@ -28,6 +28,9 @@ export default function Workspace({
   const [selectedClaimId, setSelectedClaimId] =
     useState<number | null>(null)
 
+  const [inventoryRevision, setInventoryRevision] =
+    useState(0)
+
   function navigate(nextPage: WorkspacePage) {
     setSelectedClaimId(null)
     setPage(nextPage)
@@ -130,6 +133,7 @@ export default function Workspace({
         {page === 'queue' && (
           <div hidden={selectedClaimId !== null}>
             <ClaimsQueue
+              key={inventoryRevision}
               onOpenClaim={setSelectedClaimId}
             />
           </div>
@@ -138,6 +142,7 @@ export default function Workspace({
         {page === 'claims' && (
           <div hidden={selectedClaimId !== null}>
             <AllClaims
+              key={inventoryRevision}
               onOpenClaim={setSelectedClaimId}
             />
           </div>
@@ -150,6 +155,9 @@ export default function Workspace({
             key={selectedClaimId}
             claimId={selectedClaimId}
             onBack={() => setSelectedClaimId(null)}
+            onClaimChanged={() =>
+              setInventoryRevision((value) => value + 1)
+            }
           />
         )}
       </main>

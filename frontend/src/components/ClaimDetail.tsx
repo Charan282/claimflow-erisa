@@ -8,7 +8,6 @@ import type { ReactNode } from 'react'
 import {
   getClaimDetail,
   getClaimPayments,
-  getClaimActivities,
   getClaimVersions,
 } from '../services/claimDetail'
 
@@ -26,6 +25,9 @@ import {
   WARNING_LABELS,
 } from '../utils/claimFormatting'
 
+import ActivityManager from './ActivityManager'
+import ClaimLifecycle from './ClaimLifecycle'
+
 import './ClaimDetail.css'
 
 type DetailTab =
@@ -33,12 +35,14 @@ type DetailTab =
   | 'payments'
   | 'activities'
   | 'versions'
+  | 'workflow'
 
 const PAGE_SIZE = 25
 
 interface ClaimDetailProps {
   claimId: number
   onBack: () => void
+  onClaimChanged: () => void
 }
 
 function Field({
@@ -236,6 +240,7 @@ function History<T extends { id: number }>({
 export default function ClaimDetail({
   claimId,
   onBack,
+  onClaimChanged,
 }: ClaimDetailProps) {
   const [tab, setTab] = useState<DetailTab>('overview')
 
@@ -265,6 +270,7 @@ export default function ClaimDetail({
     label: string
   }[] = [
     { value: 'overview', label: 'Overview' },
+    { value: 'workflow', label: 'Workflow' },
     {
       value: 'payments',
       label: `Payments (${financial?.payment_count ?? 0})`,
@@ -443,56 +449,24 @@ export default function ClaimDetail({
           )}
 
           {tab === 'activities' && (
-            <History
-              key="activities"
+            <ActivityManager
               claimId={claimId}
-              loader={getClaimActivities}
-              title="Activity history"
-              emptyMessage="No activities recorded for this claim."
-              renderItem={(activity) => (
-                <>
-                  <div className="detail-record-heading">
-                    <strong>{activity.activity_type}</strong>
-                    <span>{formatDate(activity.activity_date)}</span>
-                  </div>
+              onChanged={() => {
+                onClaimChanged()
+                retry()
+              }}
+            />
+          )}
 
-                  <p className="detail-muted">
-                    {activity.author_name}
-                    {' · '}
-                    {activity.is_imported
-                      ? 'Imported activity'
-                      : 'Analyst activity'}
-                  </p>
-
-                  <p className="detail-activity-note">
-                    {activity.note}
-                  </p>
-
-                  <small className="detail-muted">
-                    Reported communication — not verified payment evidence.
-                  </small>
-
-                  {activity.corrections.map((correction) => (
-                    <details
-                      key={correction.id}
-                      className="detail-correction"
-                    >
-                      <summary>
-                        Correction · {formatTimestamp(correction.corrected_at)}
-                      </summary>
-
-                      <p>Reason: {correction.reason}</p>
-                      <p>Analyst ID: {correction.corrected_by}</p>
-
-                      <strong>Previous values</strong>
-                      <pre>{JSON.stringify(correction.previous_values, null, 2)}</pre>
-
-                      <strong>Corrected values</strong>
-                      <pre>{JSON.stringify(correction.corrected_values, null, 2)}</pre>
-                    </details>
-                  ))}
-                </>
-              )}
+          {tab === 'workflow' && (
+            <ClaimLifecycle
+              key={`${claim.status}:${claim.workflow_updated_at}`}
+              claim={claim}
+              onChanged={() => {
+                onClaimChanged()
+                retry()
+              }}
+              onRefresh={retry}
             />
           )}
 
