@@ -66,3 +66,9 @@ app.include_router(claims_router)
 from app.api.routes.dashboard import router as dashboard_router
 
 app.include_router(dashboard_router)
+
+
+# Advisory AI
+from app.api.routes.ai import router as ai_router
+
+app.include_router(ai_router)

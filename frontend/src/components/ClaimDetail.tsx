@@ -28,6 +28,9 @@ import {
 import ActivityManager from './ActivityManager'
 import ClaimLifecycle from './ClaimLifecycle'
 
+import AIPanel from './AIPanel'
+import { generateClaimSummary } from '../services/ai'
+
 import './ClaimDetail.css'
 
 type DetailTab =
@@ -419,6 +422,17 @@ export default function ClaimDetail({
               </button>
             ))}
           </nav>
+
+          {tab === 'overview' && (
+            <AIPanel
+              key={`claim-ai-${claimId}`}
+              title="Claim intelligence"
+              description="Summarize financial evidence, communications, appeal deadlines and recommended analyst actions."
+              generate={(signal) =>
+                generateClaimSummary(claimId, signal)
+              }
+            />
+          )}
 
           {tab === 'overview' && (
             <Overview claim={claim} />

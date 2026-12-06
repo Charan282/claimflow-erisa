@@ -932,3 +932,65 @@ testing remain separate development tasks.
 - Multi-query snapshot consistency requires further hardening.
 - Appeal-risk reporting remains available through the work queue.
 - Automated browser testing remains pending.
+
+---
+
+## Advisory AI Architecture
+
+**Decision:** Implement AI as an optional, read-only advisory
+layer using an OpenAI-compatible Chat Completions endpoint.
+
+**Why:** Analysts benefit from summarized claim histories and
+recovery narratives, but probabilistic model output must not
+replace deterministic financial calculations or workflow rules.
+
+### Implementation
+
+- Configurable LLM base URL, model and API key.
+- Local Ollama support without requiring a paid API.
+- On-demand claim summaries and dashboard narratives.
+- Authenticated endpoints with trusted-origin validation.
+- Five requests per analyst per minute.
+- One concurrent generation per backend process.
+- Database transactions released before provider inference.
+- Bounded communication history and context size.
+- Corrected activity values included in claim summaries.
+- Free-text communication notes and denial reasons excluded
+  from non-loopback provider requests.
+- Sanitized provider errors.
+- Plain-text React rendering of generated content.
+- No persistent storage of generated AI responses.
+- No AI-driven changes to claims, payments or workflow status.
+
+### Business safeguards
+
+Validated payments remain the source of truth for recovery.
+Payer promises and communication notes are not payment evidence.
+Appeal deadlines and financial balances are calculated by
+application code rather than delegated to the language model.
+
+Generated recommendations require analyst verification.
+
+### Verification
+
+- 14 automated AI endpoint regression tests passed.
+- Full backend regression suite: 954 passed, zero failures.
+- Python dependency integrity check passed.
+- Alembic schema consistency check passed.
+
+### Limitations and future improvements
+
+- Live local-model verification remains pending until the
+  model download completes.
+- Mocked provider tests do not establish model factual accuracy.
+- Prompt instructions reduce but cannot eliminate hallucinations
+  or prompt-injection risks.
+- Context minimization is not complete de-identification.
+- Loopback endpoints do not guarantee that downstream
+  inference remains local.
+- External providers require an appropriate privacy and
+  security assessment before processing sensitive data.
+- Rate limiting and concurrency controls are process-local.
+- Cancelling a browser request may not stop backend inference.
+- Production deployments would require distributed limits,
+  stronger output validation, monitoring and privacy controls.

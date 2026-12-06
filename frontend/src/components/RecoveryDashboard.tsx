@@ -24,6 +24,9 @@ import {
   formatDate,
 } from '../utils/claimFormatting'
 
+import AIPanel from './AIPanel'
+import { generateDashboardNarrative } from '../services/ai'
+
 import './RecoveryDashboard.css'
 
 const EMPTY_FILTERS: DashboardFilters = {
@@ -460,6 +463,23 @@ export default function RecoveryDashboard() {
               {money(totals.billed_amount_cents)}.
             </p>
           </section>
+
+          <AIPanel
+            key={JSON.stringify(data.filters)}
+            title="Recovery intelligence"
+            description="Analyze recovery performance, payment trends, hospital and payer results, and management priorities using the applied report filters."
+            generate={(signal) =>
+              generateDashboardNarrative(
+                {
+                  start_date: data.filters.start_date,
+                  end_date: data.filters.end_date,
+                  account_id: data.filters.account_id,
+                  payer_name: data.filters.payer_name,
+                },
+                signal,
+              )
+            }
+          />
 
           <MonthlyChart data={data.monthly_recovery} />
 
