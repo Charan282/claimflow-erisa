@@ -1129,3 +1129,51 @@ production healthcare deployment.
 
 No new database migrations or application dependencies
 were required for these final refinements.
+
+## Optional hosted demonstration
+
+### Decision: Single-container deployment
+
+Package the compiled React frontend and FastAPI backend
+in one Docker image to simplify deployment and avoid
+cross-origin configuration complexity.
+
+### Decision: Temporary SQLite storage
+
+Use SQLite on a free hosting instance rather than introduce
+a paid database dependency. Automatically initialize the
+fictional sample datasets when a new instance starts.
+
+Trade-off: Demonstration changes are not durable across
+instance replacement.
+
+### Decision: Restricted demonstration imports
+
+Accept only byte-for-byte copies of the original sample
+datasets when hosted demo mode is enabled.
+
+Trade-off: Reviewers must run the original local application
+to evaluate imports using modified or unseen datasets.
+
+### Decision: Disable hosted AI initially
+
+Preserve the complete local AI implementation while
+preventing external inference requests from the hosted
+demonstration until privacy and spending controls are
+verified.
+
+### Decision: Separate deployment branch
+
+Keep optional hosting changes on deployment/free-demo
+without changing the original challenge submission
+on main.
+
+### Future improvements
+
+- Persistent database storage
+- Individual reviewer accounts
+- Stronger abuse prevention
+- Production monitoring
+- Automated browser acceptance tests
+- Privacy-reviewed hosted AI integration
+- Durable import and audit history

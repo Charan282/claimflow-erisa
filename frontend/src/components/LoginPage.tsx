@@ -1,3 +1,4 @@
+import DemoNotice from './DemoNotice'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 
@@ -79,6 +80,7 @@ export default function LoginPage({
 
       <section className="login-panel">
         <div className="login-card">
+          <DemoNotice />
           <h2>Welcome back</h2>
 
           <p className="muted">

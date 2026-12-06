@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.dependencies import CurrentSession
 from app.api.origin import require_trusted_origin
 
+from app.core.demo_policy import validate_demo_upload
 from app.core.enums import DatasetType
 from app.db.session import get_db
 
@@ -110,6 +111,8 @@ async def upload_dataset(
             )
 
         content.extend(chunk)
+
+    validate_demo_upload(dataset, bytes(content))
 
     engine = db.get_bind()
 

@@ -1,3 +1,4 @@
+import DemoNotice from './DemoNotice'
 import { useState } from 'react'
 
 import type {
@@ -135,6 +136,7 @@ export default function Workspace({
       </nav>
 
       <main className="cf-content">
+        <DemoNotice />
         {error && (
           <div className="cf-error" role="alert">
             {error}

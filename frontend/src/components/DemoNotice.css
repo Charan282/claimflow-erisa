@@ -1,0 +1,19 @@
+.demo-notice {
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  border: 1px solid #e8c87c;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #80530a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.demo-notice strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.demo-notice p {
+  margin: 0;
+}

@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: claimflow-erisa
+    runtime: docker
+    plan: free
+    branch: deployment/free-demo
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/ready
+    autoDeployTrigger: "off"
+
+    envVars:
+      - key: CLAIMFLOW_DEMO_MODE
+        value: "true"
+
+      - key: CLAIMFLOW_SERVE_FRONTEND
+        value: "true"
+
+      - key: DATABASE_URL
+        value: sqlite:////app/runtime/claimflow.db
+
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+
+      - key: AUTH_SESSION_TTL_SECONDS
+        value: "28800"
+
+      - key: AUTH_ALLOWED_ORIGIN
+        sync: false
+
+      - key: DEMO_ANALYST_EMAIL
+        value: demo@claimflow.example.com
+
+      - key: DEMO_ANALYST_PASSWORD
+        sync: false

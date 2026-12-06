@@ -255,6 +255,14 @@ export default function ImportsPage() {
       <section className="import-panel">
         <h2>Upload dataset</h2>
 
+        {import.meta.env.VITE_CLAIMFLOW_DEMO_MODE === 'true' && (
+          <p className="import-alert import-warning">
+            Only the original fictional CSV files supplied
+            in the project repository are accepted.
+            Do not upload real patient information.
+          </p>
+        )}
+
         <form onSubmit={handleUpload}>
           <div className="import-form-grid">
             <label className="import-field">
