@@ -187,7 +187,7 @@ access, trusted origins, upstream rate-limit handling
 and preservation of local AI behavior.
 
 Local hosted AI Docker acceptance is complete.
-Public deployment acceptance remains pending.
+Public deployment acceptance is complete.
 
 
 ## Final hosted AI Docker acceptance
@@ -239,4 +239,100 @@ Live provider verification:
 These measurements represent local acceptance testing,
 not production performance or peak-load benchmarks.
 
-Public Render hosted AI acceptance remains pending.
+Public Render hosted AI acceptance is complete.
+
+
+## Final public deployment acceptance
+
+Acceptance date: December 6, 2026.
+
+Public application:
+https://claimflow-erisa.onrender.com
+
+Deployment branch:
+deployment/free-demo
+
+Verified application commit:
+b3fdff9bb6528f19c0057d87aa67a6a7976ae462
+
+### Deployment verification
+
+- Render Free web service.
+- Docker production runtime.
+- HTTPS application access.
+- Successful database migrations.
+- Automatic fictional dataset initialization.
+- Healthy application and database readiness endpoints.
+
+### Public API verification
+
+- Public health and access-control checks: 9/9 passed.
+- Analyst authentication: HTTP 200.
+- Secure and HttpOnly session cookie attributes verified.
+- Authenticated claims queue and dashboard access verified.
+- Claim AI summary: HTTP 200.
+- Dashboard AI narrative: HTTP 200.
+- AI model: openai/gpt-oss-20b.
+- Observed claim AI request duration: 1.61 seconds.
+- Observed dashboard AI request duration: 2.18 seconds.
+- Shared cross-endpoint quota: HTTP 429.
+- Retry-After header: 59 seconds.
+- AI availability after quota expiration verified.
+- Logout and subsequent unauthorized access verified.
+
+### Public browser acceptance
+
+All 12 manual browser acceptance checks were completed
+successfully by the developer:
+
+1. Public login page.
+2. Fictional demonstration notice.
+3. Analyst authentication.
+4. Claims queue and priority ordering.
+5. All Claims page.
+6. Claim details, payments and communication history.
+7. Import history.
+8. Recovery dashboard financial totals.
+9. Hosted claim AI summary.
+10. Hosted dashboard AI narrative.
+11. Rate-limit warning.
+12. Logout and protected access rejection.
+
+### Final verification summary
+
+- Backend automated tests: 1,092 passed.
+- Frontend production build and lint: passed.
+- Local Docker acceptance: 11/11 completed.
+- Hosted context-size checks: 69/69 passed.
+- Public health and access-control checks: 9/9 passed.
+- Public browser acceptance: 12/12 completed.
+- Sample financial reconciliation difference: $0.00.
+- Selected monthly hosting plans: $0.00.
+
+### Demonstration access
+
+Demo analyst email:
+demo@claimflow.example.com
+
+The demonstration password is supplied privately to
+authorized reviewers. API keys and passwords are not
+included in the repository.
+
+### Operational limitations
+
+The free hosting instance may experience cold starts.
+SQLite storage is ephemeral, and demonstration data
+may reset following instance replacement or redeployment.
+
+Application-level AI quotas are process-local and
+reset when the application restarts.
+
+AI-generated recommendations require analyst review.
+Deterministic application calculations remain authoritative.
+
+Observed response times are individual measurements,
+not production performance benchmarks.
+
+This deployment is intended exclusively for fictional
+demonstration data and is not a production healthcare
+system or a claim of regulatory compliance.

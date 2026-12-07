@@ -1,5 +1,28 @@
 # ClaimFlow
 
+## Live demonstration
+
+**Application:** https://claimflow-erisa.onrender.com
+
+**Hosted implementation:** [deployment/free-demo](https://github.com/Charan282/claimflow-erisa/tree/deployment/free-demo)
+
+The optional hosted demonstration includes the supplied
+fictional claims dataset and restricted hosted AI inference.
+
+Demo analyst email: `demo@claimflow.example.com`
+
+The demonstration password is supplied privately to reviewers.
+
+The free hosting instance may require a cold start.
+Hosted AI is subject to shared request limits and
+generated recommendations require human review.
+
+Do not upload real patient information.
+
+---
+
+
+
 A healthcare claims recovery CRM built for the ERISA Recovery Developer Challenge.
 
 ClaimFlow helps analysts manage denied and underpaid hospital claims, prioritize appeal deadlines, track actual financial recovery, and maintain an accountable history of claim-related work.

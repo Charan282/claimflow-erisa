@@ -1214,7 +1214,7 @@ Trade-offs:
 
 Backend regression verification: 1,092 tests passed.
 Local hosted AI acceptance is complete.
-Public hosted deployment acceptance remains pending.
+Public hosted deployment acceptance is complete.
 
 
 ## Observed hosted AI limitations
@@ -1261,3 +1261,45 @@ follow-up indicators and improved response rendering.
 
 No additional feature development is required for
 the current demonstration scope.
+
+
+## Final deployment and acceptance decision
+
+The original coding challenge implementation remains
+on the main branch.
+
+The optional hosted demonstration is maintained on
+deployment/free-demo to preserve the original local
+development and evaluation workflow.
+
+The hosted implementation successfully completed:
+
+- 1,092 automated backend tests.
+- Frontend production build and lint.
+- Local Docker acceptance.
+- Public API acceptance.
+- Both live hosted AI endpoints.
+- Shared application-level AI quota verification.
+- All 12 manual public browser acceptance checks.
+
+The sample financial reconciliation difference is $0.00.
+
+The selected infrastructure and inference plans have
+a combined monthly subscription cost of $0.00.
+
+Decision:
+
+Accept the application for coding challenge submission
+with the documented demonstration limitations.
+
+No additional infrastructure or feature expansion is
+required for the current submission scope.
+
+Future production work would require durable database
+storage, distributed rate limiting, stronger operational
+monitoring, authorization refinement, comprehensive
+security assessment and appropriate healthcare privacy
+and compliance controls.
+
+The application is a fictional demonstration and
+must not be used to process real patient information.
