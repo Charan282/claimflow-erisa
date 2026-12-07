@@ -18,9 +18,10 @@ export default function DemoNotice() {
       </p>
 
       <p>
-        AI generation is temporarily unavailable in this
-        hosted demo. The local application supports
-        AI summaries through Ollama.
+        Hosted AI, when enabled, sends restricted fictional
+        financial and workflow facts to an external AI provider.
+        Patient identifiers, hospital and payer identities,
+        and communication notes are excluded.
       </p>
     </aside>
   )

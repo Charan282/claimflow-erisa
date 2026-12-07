@@ -54,14 +54,63 @@ and must never be committed to Git.
 
 ## Hosted AI availability
 
-AI generation is temporarily disabled in hosted demo mode.
+Hosted AI is disabled by default and requires explicit
+activation through CLAIMFLOW_DEMO_AI_ENABLED=true.
 
-The original local application supports AI claim summaries
-and dashboard narratives through Ollama or a configurable
-OpenAI-compatible endpoint.
+The hosted demonstration supports advisory claim summaries
+and dashboard narratives through Groq's OpenAI-compatible
+endpoint using openai/gpt-oss-20b.
 
-External AI integration requires separate privacy,
-availability and spending-control verification.
+The original local application continues to support Ollama
+or a configurable OpenAI-compatible endpoint.
+
+### Hosted AI configuration
+
+- CLAIMFLOW_DEMO_AI_ENABLED=true
+- LLM_BASE_URL=https://api.groq.com/openai/v1
+- LLM_MODEL=openai/gpt-oss-20b
+- LLM_API_KEY: server-side secret
+
+Never commit provider credentials or expose them to the
+frontend.
+
+### Hosted AI privacy controls
+
+Only restricted fictional financial and workflow facts
+are transmitted to the external provider.
+
+Patient identifiers, hospital and payer identities,
+communication notes, and unrestricted source records
+are excluded from the hosted AI context.
+
+The demonstration must never receive real patient data.
+It is not a production healthcare or HIPAA-compliant
+deployment.
+
+### Hosted AI resource controls
+
+- One request per minute across the application instance.
+- Thirty requests per rolling 24 hours per instance.
+- One concurrent AI generation.
+- 4,000-byte hosted input limit.
+- 64 KiB provider response body limit.
+- 1,800 maximum completion tokens.
+- Configured provider timeout of 30 seconds.
+- No automatic provider retries.
+- HTTP 429 and Retry-After for rate-limit responses.
+
+Quotas are process-local and reset when the instance
+restarts. The byte limit is not an exact token count.
+The HTTP timeout is not a strict end-to-end deadline.
+
+Stopping a browser request does not guarantee that
+provider processing stops.
+
+AI outputs are advisory, require human review and do
+not modify claim records or financial totals.
+
+The selected hosting and inference plans are free-tier
+plans. Provider limits and availability may change.
 
 ## Free hosting limitations
 
@@ -93,7 +142,7 @@ Before final cloud deployment:
 The final deployment configuration requires additional
 cloud verification.
 
-## Final container verification
+## Previous container verification (AI disabled)
 
 - 982 automated regression tests passed.
 - 15 production API security checks passed.
@@ -124,3 +173,70 @@ local AMD64 emulation. After startup, the original
 These measurements are not production benchmarks.
 Native cloud startup and HTTPS behavior remain
 subject to deployment verification.
+
+
+## Hosted AI backend verification
+
+The hosted AI implementation passed 1,092 automated
+backend tests with zero failures and two existing
+dependency deprecation warnings.
+
+Verification covers provider configuration, restricted
+context, global quotas, response limits, authenticated
+access, trusted origins, upstream rate-limit handling
+and preservation of local AI behavior.
+
+Local hosted AI Docker acceptance is complete.
+Public deployment acceptance remains pending.
+
+
+## Final hosted AI Docker acceptance
+
+The final Linux AMD64 production image was built and
+verified locally using Docker.
+
+Verification results:
+
+- Backend automated tests: 1,092 passed, zero failures.
+- Two existing dependency deprecation warnings.
+- Frontend production build and ESLint: passed.
+- Docker image reported size: 73.6 MB.
+- Runtime user: non-root, UID 999.
+- Runtime memory allocation: 512 MiB.
+- Runtime CPU allocation after startup: 0.1 CPU.
+- Observed memory after application activity: 92.11 MiB.
+- No unexpected container restarts or OOM termination.
+- Database integrity check: passed.
+- Foreign key violations: zero.
+- Sample accounts: 8.
+- Sample claims: 65.
+- Validated payments: 13.
+- Sample activities: 135.
+- Financial reconciliation difference: $0.00.
+
+Hosted AI context verification:
+
+- All 65 sample claim contexts passed.
+- Four dashboard reporting periods passed.
+- Maximum claim input: 1,567 bytes.
+- Maximum dashboard input: 3,544 bytes.
+- Configured input limit: 4,000 bytes.
+- Oversized contexts: zero.
+- No external inference requests consumed by context testing.
+
+Live provider verification:
+
+- Provider: Groq.
+- Model: openai/gpt-oss-20b.
+- Claim summary endpoint: HTTP 200.
+- Dashboard narrative endpoint: HTTP 200.
+- Controlled claim request duration: 2.29 seconds.
+- Immediate subsequent dashboard request: HTTP 429.
+- Retry-After: 58 seconds.
+- Application-level shared quota confirmed.
+- Browser rate-limit message confirmed.
+
+These measurements represent local acceptance testing,
+not production performance or peak-load benchmarks.
+
+Public Render hosted AI acceptance remains pending.

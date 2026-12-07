@@ -13,9 +13,17 @@ from app.services.ai_context import (
     build_claim_context,
     build_dashboard_context,
 )
+from app.services.hosted_ai_quota import (
+    hosted_ai_quota,
+)
+from app.services.hosted_ai_context import (
+    restrict_hosted_context,
+)
 from app.services.ai_prompts import (
     CLAIM_SUMMARY_PROMPT,
     DASHBOARD_NARRATIVE_PROMPT,
+    HOSTED_CLAIM_SUMMARY_PROMPT,
+    HOSTED_DASHBOARD_NARRATIVE_PROMPT,
 )
 from app.services.llm import (
     LLMSettings,
@@ -49,6 +57,14 @@ def generate_advisory(
         )
 
     try:
+        if settings.hosted_demo:
+            context = restrict_hosted_context(
+                task,
+                context,
+            )
+
+            hosted_ai_quota.reserve()
+
         content = generate_completion(
             system_prompt=prompt,
             context=context,
@@ -89,7 +105,11 @@ def generate_claim_summary(
 
     return generate_advisory(
         task="claim_summary",
-        prompt=CLAIM_SUMMARY_PROMPT,
+        prompt=(
+            HOSTED_CLAIM_SUMMARY_PROMPT
+            if settings.hosted_demo
+            else CLAIM_SUMMARY_PROMPT
+        ),
         context=context,
         settings=settings,
     )
@@ -115,7 +135,11 @@ def generate_dashboard_narrative(
 
     return generate_advisory(
         task="dashboard_narrative",
-        prompt=DASHBOARD_NARRATIVE_PROMPT,
+        prompt=(
+            HOSTED_DASHBOARD_NARRATIVE_PROMPT
+            if settings.hosted_demo
+            else DASHBOARD_NARRATIVE_PROMPT
+        ),
         context=context,
         settings=settings,
     )

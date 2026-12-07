@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentSession
 from app.api.origin import require_trusted_origin
-from app.core.demo_policy import demo_mode_enabled
+from app.core.demo_policy import require_demo_ai_permission
 from app.db.session import get_db
 from app.schemas.ai import (
     AIResponse,
@@ -28,7 +28,11 @@ from app.services.ai import (
 )
 from app.services.claim_detail import ClaimNotFoundError
 from app.services.dashboard import DashboardValidationError
+from app.services.hosted_ai_quota import (
+    HostedAIQuotaExceeded,
+)
 from app.services.llm import (
+    LLMRateLimitError,
     LLMResponseError,
     LLMUnavailableError,
 )
@@ -107,6 +111,30 @@ ClaimID = Annotated[
 
 
 def provider_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, LLMRateLimitError):
+        return HTTPException(
+            status_code=429,
+            detail=(
+                "The AI provider is temporarily rate limited. "
+                "Please try again later."
+            ),
+            headers={
+                "Retry-After": str(exc.retry_after),
+            },
+        )
+
+    if isinstance(exc, HostedAIQuotaExceeded):
+        return HTTPException(
+            status_code=429,
+            detail=(
+                "Hosted AI request quota reached. "
+                "Please try again later."
+            ),
+            headers={
+                "Retry-After": str(exc.retry_after),
+            },
+        )
+
     if isinstance(exc, AIBusyError):
         return HTTPException(
             status_code=429,
@@ -144,15 +172,7 @@ def claim_summary(
     session: CurrentSession,
     db: DatabaseSession,
 ):
-    if demo_mode_enabled():
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "AI is temporarily unavailable in the "
-                "hosted demonstration. Local AI remains "
-                "available through the repository setup."
-            ),
-        )
+    require_demo_ai_permission()
 
     ai_rate_limiter.check(
         session.analyst.id
@@ -172,6 +192,7 @@ def claim_summary(
 
     except (
         AIBusyError,
+        HostedAIQuotaExceeded,
         LLMUnavailableError,
         LLMResponseError,
     ) as exc:
@@ -187,15 +208,7 @@ def dashboard_narrative(
     session: CurrentSession,
     db: DatabaseSession,
 ):
-    if demo_mode_enabled():
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "AI is temporarily unavailable in the "
-                "hosted demonstration. Local AI remains "
-                "available through the repository setup."
-            ),
-        )
+    require_demo_ai_permission()
 
     ai_rate_limiter.check(
         session.analyst.id
@@ -215,6 +228,7 @@ def dashboard_narrative(
 
     except (
         AIBusyError,
+        HostedAIQuotaExceeded,
         LLMUnavailableError,
         LLMResponseError,
     ) as exc:

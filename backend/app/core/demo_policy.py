@@ -20,6 +20,36 @@ def demo_mode_enabled() -> bool:
     )
 
 
+
+def demo_ai_enabled() -> bool:
+    """Require explicit opt-in for hosted AI generation."""
+
+    return (
+        demo_mode_enabled()
+        and os.getenv(
+            "CLAIMFLOW_DEMO_AI_ENABLED",
+            "false",
+        ).strip().lower() == "true"
+    )
+
+
+def require_demo_ai_permission() -> None:
+    """Keep hosted AI disabled unless explicitly enabled."""
+
+    if not demo_mode_enabled():
+        return
+
+    if not demo_ai_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AI is temporarily unavailable in the "
+                "hosted demonstration. Local AI remains "
+                "available through the repository setup."
+            ),
+        )
+
+
 def validate_demo_upload(
     dataset: DatasetType,
     content: bytes,

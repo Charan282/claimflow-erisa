@@ -56,6 +56,26 @@ async function requestAI(
       503: 'AI provider is unavailable. Your records remain accessible.',
     }
 
+    if (response.status === 429) {
+      const retryHeader = response.headers.get('Retry-After')
+
+      if (retryHeader && /^[0-9]{1,6}$/.test(retryHeader)) {
+        const seconds = Math.max(
+          1,
+          Math.min(Number(retryHeader), 86400),
+        )
+
+        const wait = seconds < 60
+          ? `${seconds} second(s)`
+          : `${Math.ceil(seconds / 60)} minute(s)`
+
+        throw new AIRequestError(
+          429,
+          `AI request limit reached. Try again in ${wait}.`,
+        )
+      }
+    }
+
     throw new AIRequestError(
       response.status,
       messages[response.status] ??

@@ -138,6 +138,21 @@ export default function AIPanel({
         </span>
       </div>
 
+      {import.meta.env.VITE_CLAIMFLOW_DEMO_MODE === 'true' && (
+        <div className="ai-hosted-notice" role="note">
+          <strong>Hosted AI demonstration</strong>
+          <p>
+            When enabled, AI uses restricted fictional financial
+            and workflow facts through an external provider.
+            Shared limits: one request per minute and
+            30 requests per rolling 24 hours, per instance.
+          </p>
+          <p>
+            AI-generated recommendations require analyst review.
+          </p>
+        </div>
+      )}
+
       <div className="ai-actions">
         <button
           type="button"
@@ -158,7 +173,7 @@ export default function AIPanel({
             className="ai-cancel-button"
             onClick={handleCancel}
           >
-            Cancel
+            Stop waiting
           </button>
         )}
       </div>
@@ -167,8 +182,8 @@ export default function AIPanel({
         <div className="ai-loading" role="status">
           <span className="ai-spinner" aria-hidden="true" />
           <span>
-            Analyzing verified records. Local AI generation
-            may take up to a minute or longer.
+            Analyzing verified records. Generation time
+            depends on provider availability.
           </span>
         </div>
       )}

@@ -1177,3 +1177,87 @@ on main.
 - Automated browser acceptance tests
 - Privacy-reviewed hosted AI integration
 - Durable import and audit history
+
+## Optional hosted AI demonstration
+
+The original challenge submission remains on main.
+Hosted deployment enhancements are maintained on
+deployment/free-demo.
+
+Groq was selected for the optional fictional-data
+demonstration using its free-tier OpenAI-compatible
+inference service.
+
+Hosted AI requires explicit activation, a restricted
+provider configuration and server-side credentials.
+
+A dedicated allowlist restricts outbound AI context.
+Unrestricted patient identifiers, communication notes,
+hospital identities and payer identities are excluded.
+
+Application-level request quotas, bounded input and
+response sizes, single-generation concurrency and
+sanitized provider errors reduce resource consumption
+and exposure.
+
+Trade-offs:
+
+- Hosted AI receives less context than local AI.
+- Hospital-specific and payer-specific AI observations
+  are intentionally limited.
+- Quotas reset with the application process.
+- Free-tier availability is not guaranteed.
+- Browser cancellation does not guarantee cancellation
+  of upstream inference.
+- The deployment is for fictional demonstration data,
+  not production healthcare use.
+
+Backend regression verification: 1,092 tests passed.
+Local hosted AI acceptance is complete.
+Public hosted deployment acceptance remains pending.
+
+
+## Observed hosted AI limitations
+
+Live hosted inference was evaluated using the supplied
+fictional claims dataset.
+
+The reviewed claim summary reproduced the expected
+financial amounts, workflow status, payment count,
+appeal deadline and communication count.
+
+The reviewed dashboard narrative reproduced the
+compared financial totals and monthly recovery amounts.
+
+However, the generated narratives demonstrated
+reasoning and presentation limitations:
+
+- An overdue follow-up was not explicitly recognized.
+- Some dashboard conclusions contradicted the supplied
+  monthly recovery facts.
+- The model incorrectly identified the largest
+  workflow backlog.
+- Some causal explanations were unsupported by the data.
+- Lifetime and selected-period totals were occasionally
+  interpreted inconsistently.
+- Markdown tables and some formatting markers were
+  displayed as plain text.
+
+Decision:
+
+Accept hosted AI for fictional demonstration purposes
+with these documented limitations.
+
+Deterministic application calculations remain the
+authoritative source of financial and workflow facts.
+
+AI-generated recommendations require human review
+and must not be treated as verified operational,
+financial or legal decisions.
+
+Future improvements could include structured output,
+deterministic factual validation, explicit overdue
+follow-up indicators and improved response rendering.
+
+No additional feature development is required for
+the current demonstration scope.

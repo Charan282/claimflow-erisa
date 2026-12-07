@@ -16,6 +16,18 @@ services:
       - key: CLAIMFLOW_SERVE_FRONTEND
         value: "true"
 
+      - key: CLAIMFLOW_DEMO_AI_ENABLED
+        value: "false"
+
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+
+      - key: LLM_MODEL
+        value: openai/gpt-oss-20b
+
+      - key: LLM_API_KEY
+        sync: false
+
       - key: DATABASE_URL
         value: sqlite:////app/runtime/claimflow.db
 

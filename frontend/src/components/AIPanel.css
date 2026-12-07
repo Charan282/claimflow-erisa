@@ -220,3 +220,26 @@
 .ai-formatted-content strong {
   font-weight: 650;
 }
+
+/* Hosted AI privacy and usage notice */
+
+.ai-hosted-notice {
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-hosted-notice strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #334155;
+}
+
+.ai-hosted-notice p {
+  margin: 4px 0 0;
+}
